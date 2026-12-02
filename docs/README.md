@@ -28,7 +28,7 @@ The implemented demo flow is:
 
 1. Create separate staging and production Supabase projects.
 2. Link the intended project with the Supabase CLI and apply `supabase/migrations` plus the reviewed venue seed.
-3. Configure only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the frontend. Never expose the service-role key as a Vite variable.
+3. Configure only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the frontend. Use the project API URL (`https://<project-ref>.supabase.co`), not the dashboard URL. Never expose the service-role key as a Vite variable. Restart the Vite server after changing environment files.
 4. Deploy Edge Functions with their server-side Supabase environment.
 5. Keep `VITE_TEST_MODE=false` or unset. Vite refuses to create a production build if test mode is requested.
 

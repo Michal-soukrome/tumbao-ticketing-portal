@@ -91,8 +91,12 @@ export function EventPage() {
   const { service } = useRuntime();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const releasedSeatIds = useLocation({ select: (location) => location.state.releasedSeatIds });
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(releasedSeatIds));
+  const releasedSeatIds = useLocation({
+    select: (location) => location.state.releasedSeatIds,
+  });
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(releasedSeatIds),
+  );
   const [activeCredentials, setActiveCredentials] = useState(() =>
     getActiveOrderCredentials(),
   );
@@ -323,7 +327,7 @@ export function EventPage() {
 
             {/* LEGEND */}
             <div
-              className="border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-start md:justify-center gap-x-6 gap-y-2 text-xs text-slate-500 bg-white sm:justify-start"
+              className="border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-start  gap-x-6 gap-y-2 text-xs text-slate-500 bg-white sm:justify-start"
               aria-label="Seat map legend"
             >
               <span className="flex items-center gap-2">
