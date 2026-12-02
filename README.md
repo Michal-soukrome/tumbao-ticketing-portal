@@ -4,6 +4,8 @@ Implementation of the single-event ticketing system specified by [ARCHITECTURE.m
 
 There is no standalone PostgreSQL service to provision: PostgreSQL is the database engine included in Supabase. Browser production code calls Supabase Edge Functions only; Edge Functions perform privileged operations against the Supabase-managed database. The `postgres` npm development dependency is used solely to open concurrent connections to the local Supabase stack during allocation race tests and is never bundled into the application.
 
+For the recommendation on sharing infrastructure with the client's main system and possible future integration, see [backend topology](./docs/BACKEND.md#relationship-to-the-clients-main-system).
+
 ## Run the complete local demo
 
 Requires Node 22 or newer.
