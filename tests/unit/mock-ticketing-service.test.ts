@@ -3,6 +3,7 @@ import {
   createMemoryStorage,
   MockTicketingService,
 } from "../../src/test-mode/mock-ticketing-service";
+import venueSeats from "../../data/seats_from_xlsx.json";
 
 const eventId = "00000000-0000-4000-8000-000000000001";
 
@@ -15,61 +16,31 @@ describe("MockTicketingService", () => {
     service = new MockTicketingService(createMemoryStorage(), () => now);
   });
 
-  it("matches the venue reference row lengths and outward M extensions", async () => {
+  it("matches every source seat's identity, coordinates, price and reservation", async () => {
     const { seats } = await service.getSeatMap();
-    const rowCounts = (
-      predicate: (id: string, section: string) => boolean,
-      rows: number,
-    ) =>
-      Array.from(
-        { length: rows },
-        (_, index) =>
-          seats.filter(
-            (seat) =>
-              predicate(seat.id, seat.section) &&
-              seat.rowLabel === String(index + 1),
-          ).length,
-      );
-
-    expect(seats).toHaveLength(860);
-    for (const section of ["A", "B", "C", "D", "E", "F", "G", "H"]) {
-      expect(rowCounts((_id, candidate) => candidate === section, 7)).toEqual([
-        10, 10, 10, 10, 10, 10, 10,
-      ]);
+    expect(seats).toHaveLength(791);
+    expect(seats.filter((seat) => seat.status === "RESERVED")).toHaveLength(24);
+    const byId = new Map(seats.map((seat) => [seat.id, seat]));
+    expect(byId.size).toBe(791);
+    for (const source of venueSeats) {
+      const section = source.side ? `${source.sector}-${source.side}` : source.sector;
+      const row = source.row ?? source.gridRow - 21;
+      expect(byId.get(`seat-${section}-${row}-${source.seat}`)).toMatchObject({
+        section,
+        rowLabel: String(row),
+        seatNumber: String(source.seat),
+        priceCategory: source.color,
+        priceMinor: (source.priceCzk ?? 0) * 100,
+        x: 40 + (source.gridCol - 1) * 12,
+        y: 50 + (source.gridRow - 4) * 13,
+        ...(source.reserved ? { status: "RESERVED" } : {}),
+      });
     }
-    expect(rowCounts((_id, section) => section === "L", 4)).toEqual([
-      9, 8, 6, 5,
-    ]);
-    expect(rowCounts((_id, section) => section === "I", 4)).toEqual([
-      9, 8, 6, 5,
-    ]);
-    expect(rowCounts((_id, section) => section === "K", 6)).toEqual([
-      10, 10, 10, 10, 10, 10,
-    ]);
-    expect(rowCounts((_id, section) => section === "J", 6)).toEqual([
-      10, 10, 10, 10, 10, 10,
-    ]);
-    expect(rowCounts((id) => id.startsWith("seat-M-left-"), 6)).toEqual([
-      10, 10, 10, 10, 10, 12,
-    ]);
-    expect(rowCounts((id) => id.startsWith("seat-M-right-"), 6)).toEqual([
-      10, 10, 10, 10, 10, 12,
-    ]);
-
-    const xRange = (idPrefix: string, row: string) => {
-      const xValues = seats
-        .filter((seat) => seat.id.startsWith(idPrefix) && seat.rowLabel === row)
-        .map((seat) => seat.x);
-      return { min: Math.min(...xValues), max: Math.max(...xValues) };
-    };
-    const leftFive = xRange("seat-M-left-", "5");
-    const leftSix = xRange("seat-M-left-", "6");
-    const rightFive = xRange("seat-M-right-", "5");
-    const rightSix = xRange("seat-M-right-", "6");
-    expect(leftSix.min).toBeLessThan(leftFive.min);
-    expect(leftSix.max).toBeLessThanOrEqual(leftFive.max);
-    expect(rightSix.min).toBeGreaterThanOrEqual(rightFive.min);
-    expect(rightSix.max).toBeGreaterThan(rightFive.max);
+    const reserved = seats.find((seat) => seat.status === "RESERVED");
+    if (!reserved) throw new Error("Expected an organizer-reserved seat");
+    await expect(service.reserveSeats(eventId, [reserved.id])).rejects.toMatchObject({
+      code: "SEAT_UNAVAILABLE",
+    });
   });
 
   it("atomically rejects a second reservation for an allocated seat", async () => {
@@ -109,6 +80,26 @@ describe("MockTicketingService", () => {
     ).toBe(true);
   });
 
+  it("reports current unavailable seats without exposing order credentials", async () => {
+    const map = await service.getSeatMap();
+    const seat = map.seats.find((candidate) => candidate.status === "AVAILABLE");
+    if (!seat) throw new Error("Expected an available seat");
+    const reservation = await service.reserveSeats(eventId, [seat.id]);
+    const held = await service.getSeatAvailability(eventId);
+    expect(held.unavailable.find((entry) => entry.id === seat.id)).toEqual({
+      id: seat.id,
+      status: "HELD",
+      holdExpiresAt: reservation.expiresAt,
+    });
+
+    now = Date.parse(reservation.expiresAt) + 1;
+    const expired = await service.getSeatAvailability(eventId);
+    expect(expired.unavailable.some((entry) => entry.id === seat.id)).toBe(false);
+    await expect(service.getSeatAvailability("invalid")).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+  });
+
   it("simulates payment, sold allocations, and one ticket per seat", async () => {
     const map = await service.getSeatMap();
     const seatIds = map.seats
@@ -130,6 +121,17 @@ describe("MockTicketingService", () => {
     if (payment.kind !== "paid") return;
     expect(payment.order.status).toBe("PAID");
     expect(payment.order.tickets).toHaveLength(2);
+    const codes = payment.order.tickets.map((ticket) => ticket.ticketCode);
+    expect(new Set(codes).size).toBe(2);
+    for (const code of codes) {
+      expect(code).toMatch(/^TUM-(?:[0-9A-F]{8}-){3}[0-9A-F]{8}$/);
+    }
+    const firstCode = codes[0];
+    if (!firstCode) throw new Error("Expected a ticket code");
+    expect((await service.checkinTicket(firstCode.toLowerCase())).result).toBe(
+      "CHECKED_IN",
+    );
+    expect((await service.checkinTicket(firstCode)).result).toBe("ALREADY_USED");
     expect(
       (await service.getSeatMap()).seats
         .filter((seat) => seatIds.includes(seat.id))
@@ -142,6 +144,44 @@ describe("MockTicketingService", () => {
     const second = await service.checkinTicket("TUM-DEMO-001");
     expect(first.result).toBe("CHECKED_IN");
     expect(second.result).toBe("ALREADY_USED");
+  });
+
+  it("lists each paid order's ticket codes, seats, and current check-in status", async () => {
+    const map = await service.getSeatMap();
+    const seatIds = map.seats
+      .filter((seat) => seat.status === "AVAILABLE")
+      .slice(0, 2)
+      .map((seat) => seat.id);
+    const reservation = await service.reserveSeats(eventId, seatIds);
+    const credentials = {
+      orderId: reservation.orderId,
+      accessToken: reservation.accessToken,
+    };
+    const pending = (await service.listOrders()).find(
+      (order) => order.id === reservation.orderId,
+    );
+    expect(pending?.tickets).toEqual([]);
+    await service.updateCustomer(credentials, {
+      name: "Ada Lovelace",
+      email: "ada@example.test",
+    });
+    const payment = await service.startPayment(credentials);
+    if (payment.kind !== "paid") throw new Error("Expected a paid order");
+    const firstTicket = payment.order.tickets[0];
+    if (!firstTicket) throw new Error("Expected a ticket");
+    await service.checkinTicket(firstTicket.ticketCode);
+
+    const paid = (await service.listOrders()).find(
+      (order) => order.id === reservation.orderId,
+    );
+    expect(paid?.tickets).toEqual(
+      payment.order.tickets.map(({ ticketCode, seat }, index) => ({
+        ticketCode,
+        seat,
+        status: index === 0 ? "CHECKED_IN" : "VALID",
+      })),
+    );
+    expect(paid?.tickets?.map((ticket) => ticket.seat.id)).toEqual(seatIds);
   });
 
   it("restores the deterministic sample after reset", async () => {

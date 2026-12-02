@@ -118,7 +118,7 @@ test("admin sees orders and scanner enforces single use", async ({ page }) => {
   await page.getByRole("link", { name: /Check-in/ }).click();
   await page.getByRole("button", { name: "Validate" }).click();
   await expect(page.getByText("CHECKED IN", { exact: true })).toBeVisible();
-  await page.getByPlaceholder("TUM-00001-1 or QR token").fill("TUM-DEMO-001");
+  await page.getByPlaceholder("Kód vstupenky nebo QR token").fill("TUM-DEMO-001");
   await page.getByRole("button", { name: "Validate" }).click();
   await expect(page.getByText("ALREADY USED", { exact: true })).toBeVisible();
 });

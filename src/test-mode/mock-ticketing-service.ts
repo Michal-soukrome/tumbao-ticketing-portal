@@ -5,6 +5,7 @@
  * be imported by production services or route components directly.
  */
 import seed from "./seed.json";
+import venueSeats from "../../data/seats_from_xlsx.json";
 import {
   AppError,
   type AdminOrderDto,
@@ -23,7 +24,7 @@ import type {
   TicketingService,
 } from "../services/ticketing-service";
 
-const STORAGE_KEY = "tumbao:test-data:v5";
+const STORAGE_KEY = "tumbao:test-data:v6";
 const HOLD_DURATION_MS = 10 * 60 * 1000;
 
 interface StoredAllocation {
@@ -61,41 +62,48 @@ const randomToken = (prefix: string) => {
   return `${prefix}_${id.replaceAll("-", "")}`;
 };
 
+function createTicketCode(tickets: TicketDto[]): string {
+  if (!globalThis.crypto?.getRandomValues) {
+    throw new AppError(
+      "RANDOM_UNAVAILABLE",
+      "Secure random number generation is required to issue tickets.",
+    );
+  }
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const hex = Array.from(bytes, (byte) =>
+      byte.toString(16).padStart(2, "0").toUpperCase(),
+    ).join("");
+    const code = `TUM-${hex.slice(0, 8)}-${hex.slice(8, 16)}-${hex.slice(16, 24)}-${hex.slice(24)}`;
+    if (!tickets.some((ticket) => ticket.ticketCode.toUpperCase() === code))
+      return code;
+  }
+  throw new AppError(
+    "TICKET_CODE_COLLISION",
+    "Could not generate a unique ticket code.",
+  );
+}
+
 function createInitialState(now: () => number): MockState {
   const event = seed.event satisfies EventSummary;
-  const seats: SeatDto[] = seed.seatLayouts.flatMap((layout) =>
-    layout.rowSeatCounts
-      .map((seatCount, rowIndex) =>
-        Array.from({ length: seatCount }, (_, seatIndex) => {
-          const rowXOffsets =
-            "rowXOffsets" in layout ? layout.rowXOffsets : undefined;
-          const displayNumber =
-            layout.direction === "rtl"
-              ? layout.numberStart + seatCount - seatIndex - 1
-              : layout.numberStart + seatIndex;
-          const category =
-            seed.categories[layout.category as keyof typeof seed.categories];
-          return {
-            id: `seat-${"idPrefix" in layout ? layout.idPrefix : layout.section}-${rowIndex + 1}-${displayNumber}`,
-            section: layout.section,
-            rowLabel: String(rowIndex + 1),
-            seatNumber: String(displayNumber),
-            priceCategory: category.name,
-            priceMinor: category.priceMinor,
-            currency: event.currency,
-            x:
-              layout.x +
-              (rowXOffsets?.[rowIndex] ?? rowIndex * layout.rowDx) +
-              seatIndex * layout.seatDx,
-            y: layout.y + rowIndex * layout.rowDy + seatIndex * layout.seatDy,
-            rotation: layout.rotation,
-            accessible: false,
-            status: "AVAILABLE" as const,
-          };
-        }),
-      )
-      .flat(),
-  );
+  const seats: SeatDto[] = venueSeats.map((seat) => {
+    const section = seat.side ? `${seat.sector}-${seat.side}` : seat.sector;
+    const row = seat.row ?? seat.gridRow - 21;
+    return {
+      id: `seat-${section}-${row}-${seat.seat}`,
+      section,
+      rowLabel: String(row),
+      seatNumber: String(seat.seat),
+      priceCategory: seat.color,
+      priceMinor: (seat.priceCzk ?? 0) * 100,
+      currency: event.currency,
+      x: 40 + (seat.gridCol - 1) * 12,
+      y: 50 + (seat.gridRow - 4) * 13,
+      rotation: 0,
+      accessible: false,
+      status: seat.reserved ? "RESERVED" : "AVAILABLE",
+    };
+  });
 
   const sample = seed.samplePaidOrder;
   const sampleSeats = seats.filter((seat) => sample.seatIds.includes(seat.id));
@@ -224,7 +232,7 @@ export class MockTicketingService implements TicketingService {
         const allocation = state.allocations[seat.id];
         return {
           ...seat,
-          status: allocation?.status ?? "AVAILABLE",
+          status: allocation?.status ?? seat.status,
           holdExpiresAt: allocation?.holdExpiresAt,
         };
       });
@@ -271,6 +279,19 @@ export class MockTicketingService implements TicketingService {
     };
   }
 
+  async getSeatAvailability(eventId: string) {
+    const state = this.readCurrent();
+    if (eventId !== state.event.id)
+      throw new AppError("VALIDATION_ERROR", "The event is invalid.");
+    return {
+      unavailable: Object.entries(state.allocations).map(([id, allocation]) => ({
+        id,
+        status: allocation.status,
+        holdExpiresAt: allocation.holdExpiresAt,
+      })),
+    };
+  }
+
   async reserveSeats(
     eventId: string,
     seatIds: string[],
@@ -292,7 +313,9 @@ export class MockTicketingService implements TicketingService {
     const selected = state.seats.filter((seat) => uniqueIds.includes(seat.id));
     if (selected.length !== uniqueIds.length)
       throw new AppError("VALIDATION_ERROR", "One or more seats are invalid.");
-    const unavailable = uniqueIds.filter((seatId) => state.allocations[seatId]);
+    const unavailable = selected
+      .filter((seat) => seat.status === "RESERVED" || state.allocations[seat.id])
+      .map((seat) => seat.id);
     if (unavailable.length)
       throw new AppError(
         "SEAT_UNAVAILABLE",
@@ -392,7 +415,7 @@ export class MockTicketingService implements TicketingService {
       if (!seat) continue;
       state.tickets.push({
         id: `ticket-${order.id}-${index + 1}`,
-        ticketCode: `TUM-${order.orderNumber.slice(-5)}-${index + 1}`,
+        ticketCode: createTicketCode(state.tickets),
         qrToken: randomToken("tumbao_ticket"),
         status: "VALID",
         seat: {
@@ -446,6 +469,9 @@ export class MockTicketingService implements TicketingService {
         (seat) => `${seat.section}-${seat.rowLabel}-${seat.seatNumber}`,
       ),
       createdAt: order.createdAt,
+      tickets: this.toOrder(state, order).tickets.map(
+        ({ ticketCode, status, seat }) => ({ ticketCode, status, seat }),
+      ),
     }));
   }
 

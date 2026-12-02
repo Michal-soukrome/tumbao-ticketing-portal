@@ -1,5 +1,5 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { ScanLine, Ticket } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { TestModeBanner } from "../components/test-mode-banner";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
@@ -119,6 +119,11 @@ export function RootLayout() {
       <main>
         <Outlet />
       </main>
+      <footer className="border-t border-slate-200 px-6 py-6 text-sm text-slate-600">
+        <Link to="/privacy" className="text-rose-700 underline">
+          Ochrana osobních údajů
+        </Link>
+      </footer>
     </>
   );
 }

@@ -64,11 +64,10 @@ Public sources checked on 2 December 2026:
 - The repository contains a local demo for the seat map, seat holds, simulated
   checkout, QR tickets, and a mobile-camera/manual scanner. This is not a
   production payment or staff check-in integration.
-- The database supports hiding inactive seats, but it does not yet distinguish
-  visible organizer-reserved seats from other unavailable seats.
-- The seat geometry and prices are provisional. The actual venue map, seat
-  list, color/category mapping, and prices have not been supplied in the
-  repository.
+- The provided spreadsheet extraction is now the source for fresh demo and
+  database seed inventory, including 24 visible organizer-reserved seats.
+  Accessibility details and mapping to any existing deployed inventory still
+  require review.
 - Production payment creation, verified provider callbacks, staff
   authentication, and production check-in endpoints remain unfinished.
 - No ticketing-service fee has been specified in the project.

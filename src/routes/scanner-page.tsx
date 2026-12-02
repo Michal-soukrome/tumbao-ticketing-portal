@@ -20,6 +20,7 @@ export function ScannerPage() {
   const [code, setCode] = useState(testMode ? "TUM-DEMO-001" : "");
   const [result, setResult] = useState<CheckinResult | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [cameraError, setCameraError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
 
@@ -32,19 +33,50 @@ export function ScannerPage() {
 
   const startCamera = async () => {
     if (!videoRef.current) return;
+
+    setCameraError("");
+    if (!window.isSecureContext) {
+      setCameraError(
+        "Kamera vyžaduje HTTPS nebo localhost na stejném zařízení.",
+      );
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Tento prohlížeč nepodporuje přístup ke kameře.");
+      return;
+    }
+
     setScanning(true);
     const reader = new BrowserQRCodeReader();
-    controlsRef.current = await reader.decodeFromVideoDevice(
-      undefined,
-      videoRef.current,
-      (scanResult) => {
-        if (scanResult) {
-          controlsRef.current?.stop();
-          setScanning(false);
-          void validate(scanResult.getText());
-        }
-      },
-    );
+    try {
+      controlsRef.current = await reader.decodeFromConstraints(
+        {
+          audio: false,
+          video: { facingMode: { ideal: "environment" } },
+        },
+        videoRef.current,
+        (scanResult) => {
+          if (scanResult) {
+            controlsRef.current?.stop();
+            controlsRef.current = null;
+            setScanning(false);
+            void validate(scanResult.getText());
+          }
+        },
+      );
+    } catch (error) {
+      setScanning(false);
+      const errorName = error instanceof Error ? error.name : "";
+      if (errorName === "NotAllowedError" || errorName === "SecurityError") {
+        setCameraError("Povolte přístup ke kameře v nastavení prohlížeče.");
+      } else if (errorName === "NotFoundError") {
+        setCameraError("V tomto zařízení nebyla nalezena kamera.");
+      } else {
+        setCameraError(
+          "Kameru se nepodařilo spustit. Zkontrolujte oprávnění a zkuste to znovu.",
+        );
+      }
+    }
   };
 
   const stopCamera = () => {
@@ -103,6 +135,11 @@ export function ScannerPage() {
               {scanning ? "Vypnout kameru" : "Skenovat QR kód kamerou"}
             </Button>
           </div>
+          {cameraError ? (
+            <p className="mt-3 text-sm text-red-700" role="alert">
+              {cameraError}
+            </p>
+          ) : null}
           <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
             <span className="h-px flex-1 bg-slate-200" />
             <span>nebo zadejte kód vstupenky</span>
@@ -119,7 +156,7 @@ export function ScannerPage() {
               className="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-sm focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-100"
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              placeholder="TUM-00001-1 or QR token"
+              placeholder="Kód vstupenky nebo QR token"
               autoCapitalize="off"
             />
             <Button

@@ -9,21 +9,6 @@ import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { SeatDto } from "../domain/models";
 import { Button } from "./ui";
 
-// NOTE: I now have your globals.css, so this file uses the *real* tokens
-// (coral #e55f43, navy #161d35, muted #6d7280, green #17765b, line #deddd7)
-// instead of the placeholder rose/slate palette I used for the earlier
-// pages. Happy to pass over EventPage/AdminPage/etc. again with these exact
-// values if you want everything consistent.
-//
-// The seat rects/text stay on plain SVG presentation attributes (fill,
-// stroke, strokeWidth, fontSize…) rather than Tailwind's fill-[]/stroke-[]
-// utilities. With ~800+ seats rendered per map, computing one JS object per
-// seat is cheaper than building long arbitrary-value class strings per
-// element, and it sidesteps things Tailwind has no direct utility for
-// (decimal stroke-width like 1.8, the `.seat-selected + .seat-number`
-// sibling selector — replaced below with a plain JS condition instead).
-// Layout chrome (card, toolbar, viewport, legend) is full Tailwind.
-
 interface SeatMapProps {
   seats: SeatDto[];
   selected: Set<string>;
@@ -33,15 +18,17 @@ interface SeatMapProps {
 }
 
 const statusLabel = (seat: SeatDto, selected: boolean, ownedHeld: boolean) =>
-  `Section ${seat.section}, row ${seat.rowLabel}, seat ${seat.seatNumber}, ${seat.priceCategory}, ${seat.priceMinor / 100} CZK, ${selected ? "selected" : ownedHeld ? "held by you" : seat.status.toLowerCase()}`;
+  `Section ${seat.section}, row ${seat.rowLabel}, seat ${seat.seatNumber}, ${seat.status === "RESERVED" ? "reserved" : `${seat.priceCategory}, ${seat.priceMinor / 100} CZK, ${selected ? "selected" : ownedHeld ? "held by you" : seat.status.toLowerCase()}`}`;
 
 const CATEGORY_FILL: Record<string, string> = {
-  "1": "#f59a23",
-  "2": "#83abe2",
-  "3": "#f2ce2f",
+  ORANGE: "#f59a23",
+  GREEN: "#66b96c",
+  BLUE: "#83abe2",
+  BROWN: "#a87555",
+  "1st category": "#f59a23",
+  "2nd category": "#83abe2",
+  "3rd category": "#f2ce2f",
 };
-const categoryFill = (category: string) =>
-  CATEGORY_FILL[category[0] as "1" | "2" | "3"] ?? CATEGORY_FILL["3"];
 
 function seatStyle(seat: SeatDto, isSelected: boolean, isOwnedHeld: boolean) {
   if (isSelected) return { fill: "#e55f43", stroke: "#551b11", strokeWidth: 2 };
@@ -52,26 +39,30 @@ function seatStyle(seat: SeatDto, isSelected: boolean, isOwnedHeld: boolean) {
       strokeWidth: 2.2,
       className: "drop-shadow-[0_0_2px_rgba(255,210,45,0.85)]",
     };
+  if (seat.status === "RESERVED")
+    return { fill: "#64748b", stroke: "#475569", cursor: "not-allowed" };
   if (seat.status === "SOLD")
     return { fill: "#bcc4ce", stroke: "#757b87", cursor: "not-allowed" };
   if (seat.status === "HELD") return { fill: "#d3a93c", stroke: "#6f5210" };
-  return { fill: categoryFill(seat.priceCategory), stroke: "#344252" };
+  const fill = CATEGORY_FILL[seat.priceCategory];
+  if (!fill) throw new Error(`Unknown seat category: ${seat.priceCategory}`);
+  return { fill, stroke: "#344252" };
 }
 
 function VenueFixtures() {
   const sectionLabels = [
-    ["D", 255, 39],
-    ["C", 389, 39],
-    ["B", 509, 39],
-    ["A", 640, 39],
-    ["H", 255, 149],
-    ["G", 389, 149],
-    ["F", 509, 149],
-    ["E", 640, 149],
-    ["L", 260, 259],
-    ["K", 389, 259],
-    ["J", 509, 259],
-    ["I", 634, 259],
+    ["D", 226, 39],
+    ["C", 370, 39],
+    ["B", 502, 39],
+    ["A", 658, 39],
+    ["H", 226, 156],
+    ["G", 370, 156],
+    ["F", 502, 156],
+    ["E", 658, 156],
+    ["L", 232, 273],
+    ["K", 370, 273],
+    ["J", 502, 273],
+    ["I", 652, 273],
   ] as const;
 
   const sectionLabelProps = {
@@ -112,58 +103,8 @@ function VenueFixtures() {
           SEKTOR {label}
         </text>
       ))}
-      <text
-        {...sectionLabelProps}
-        x="112"
-        y="108"
-        transform="rotate(17 112 108)"
-      >
-        SEKTOR M
-      </text>
-      <text
-        {...sectionLabelProps}
-        x="800"
-        y="108"
-        transform="rotate(-17 800 108)"
-      >
-        SEKTOR M
-      </text>
-      <g
-        fill="#d9e0e4"
-        stroke="#52606c"
-        strokeWidth={1}
-        transform="translate(176 197)"
-      >
-        <circle r="22" />
-        {[-75, -45, -15, 15, 45, 75].map((angle) => (
-          <line
-            key={angle}
-            x1="0"
-            y1="0"
-            x2="22"
-            y2="0"
-            transform={`rotate(${angle})`}
-          />
-        ))}
-      </g>
-      <g
-        fill="#d9e0e4"
-        stroke="#52606c"
-        strokeWidth={1}
-        transform="translate(722 197)"
-      >
-        <circle r="22" />
-        {[-105, -135, -165, 105, 135, 165].map((angle) => (
-          <line
-            key={angle}
-            x1="0"
-            y1="0"
-            x2="22"
-            y2="0"
-            transform={`rotate(${angle})`}
-          />
-        ))}
-      </g>
+      <text {...sectionLabelProps} x="100" y="115">SEKTOR M vlevo</text>
+      <text {...sectionLabelProps} x="778" y="115">SEKTOR M vpravo</text>
       <text {...sectionLabelProps} x="450" y="374">
         VCHOD
       </text>
@@ -266,7 +207,7 @@ export function SeatMap({
             const disabled = seat.status !== "AVAILABLE" || selectionLocked;
             const style = seatStyle(seat, isSelected, isOwnedHeld);
             const numberFill =
-              isSelected || seat.status === "SOLD" ? "white" : "#172236";
+              isSelected || seat.status === "SOLD" || seat.status === "RESERVED" ? "white" : "#172236";
             return (
               <g
                 key={seat.id}

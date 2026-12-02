@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
+import { useChangeSeats } from "../app/use-change-seats";
 import { HoldCountdown } from "../components/hold-countdown";
 import {
   Button,
@@ -42,6 +43,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
   const credentials = getOrderCredentials(orderId);
   const { service, testMode } = useRuntime();
   const navigate = useNavigate();
+  const changeSeats = useChangeSeats();
   const order = useQuery({
     queryKey: ["order", orderId],
     queryFn: () => service.getOrder(credentials!),
@@ -194,10 +196,17 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
                 {error}
               </Notice>
             ) : null}
+            <p className="text-sm text-slate-600">
+              Informace o zpracování vašich údajů najdete v{" "}
+              <Link to="/privacy" className="text-rose-700 underline">
+                ochraně osobních údajů
+              </Link>
+              .
+            </p>
             <Button
               className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-rose-500 px-4 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
               type="submit"
-              disabled={submit.isPending}
+              disabled={submit.isPending || changeSeats.isPending}
             >
               <CreditCard size={19} />{" "}
               {submit.isPending
@@ -212,9 +221,33 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
           <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
             Rezervovaná místa
           </p>
-          <h2 className="mt-1 text-xl font-semibold text-slate-900">
-            {order.data.seats.length} vstupenky
-          </h2>
+          <div>
+            <h2 className="mt-1 text-xl font-semibold text-slate-900">
+              {order.data.seats.length} vstupenky
+            </h2>
+            <button
+              className="mt-2 rounded-full bg-gray-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-gray-600 disabled:opacity-50"
+              type="button"
+              disabled={changeSeats.isPending || submit.isPending}
+              onClick={() =>
+                changeSeats.confirmChange(credentials, {
+                  onSuccess: () => navigate({
+                    to: "/",
+                    state: { releasedSeatIds: order.data.seats.map((seat) => seat.id) },
+                  }),
+                })
+              }
+            >
+              {changeSeats.isPending
+                ? "Uvolňuji sedadla…"
+                : "Změnit nebo zrušit výběr sedadel"}
+            </button>
+            {changeSeats.error ? (
+              <Notice className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                Držená místa nemohla být uvolněna. Zkuste to prosím znovu.
+              </Notice>
+            ) : null}
+          </div>
           <ul className="mt-4 flex flex-col gap-2 text-sm">
             {order.data.seats.map((seat) => (
               <li

@@ -1,4 +1,4 @@
-export type SeatStatus = "AVAILABLE" | "HELD" | "SOLD";
+export type SeatStatus = "AVAILABLE" | "HELD" | "SOLD" | "RESERVED";
 export type OrderStatus =
   | "PENDING"
   | "PAID"
@@ -36,6 +36,14 @@ export interface SeatMapDto {
   event: EventSummary;
   seats: SeatDto[];
   serverTime: string;
+}
+
+export interface SeatAvailabilityDto {
+  unavailable: Array<{
+    id: string;
+    status: "HELD" | "SOLD";
+    holdExpiresAt?: string;
+  }>;
 }
 
 export interface ReservationDto {
@@ -100,6 +108,7 @@ export interface AdminOrderDto {
   currency: string;
   seatLabels: string[];
   createdAt: string;
+  tickets?: Array<Pick<TicketDto, "ticketCode" | "status" | "seat">>;
 }
 
 export type CheckinResult =

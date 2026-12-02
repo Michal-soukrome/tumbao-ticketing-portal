@@ -23,5 +23,8 @@ additional_redirect_urls = ["http://localhost:5173"]
 [functions.get-seat-map]
 verify_jwt = false
 
+[functions.get-seat-availability]
+verify_jwt = false
+
 [functions.reserve-seats]
 verify_jwt = false

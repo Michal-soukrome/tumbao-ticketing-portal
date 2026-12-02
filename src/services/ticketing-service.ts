@@ -5,6 +5,7 @@ import type {
   CustomerDetails,
   OrderDto,
   ReservationDto,
+  SeatAvailabilityDto,
   SeatMapDto,
 } from "../domain/models";
 
@@ -15,6 +16,7 @@ export interface OrderCredentials {
 
 export interface TicketingService {
   getSeatMap(): Promise<SeatMapDto>;
+  getSeatAvailability(eventId: string): Promise<SeatAvailabilityDto>;
   reserveSeats(eventId: string, seatIds: string[]): Promise<ReservationDto>;
   updateCustomer(
     credentials: OrderCredentials,

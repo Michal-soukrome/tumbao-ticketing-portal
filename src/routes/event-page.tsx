@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { CalendarDays, MapPin, ShieldCheck } from "lucide-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { ShieldCheck } from "lucide-react";
 import {
   clearActiveOrder,
   getActiveOrderCredentials,
   rememberOrder,
 } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
+import { useChangeSeats } from "../app/use-change-seats";
 import {
   AppError,
   formatMoney,
@@ -48,8 +49,8 @@ function MobileBookingBar({
     <div className="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg">
       <span className="flex flex-col leading-tight">
         <strong className="text-sm font-semibold text-slate-900">
-          {seatCount} {held ? "držených" : "držená"}{" "}
-          {seatCount === 1 ? "sedadel" : "sedadla"}
+          {seatCount} {held ? "držené" : "držená"}{" "}
+          {seatCount === 1 ? "sedadlo" : "sedadla"}
         </strong>
         <small className="text-xs text-slate-500">{totalLabel}</small>
       </span>
@@ -64,23 +65,23 @@ function MobileBookingBar({
             Změnit nebo zrušit výběr sedadel
           </Button>
         ) : null}
-        {held && onClearSelection ? (
-          <Button
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50"
-            disabled={pending}
-            onClick={onClearSelection}
-          >
-            Zrušit výběr sedadel
-          </Button>
-        ) : null}
-
         <Button
           className="rounded-full bg-rose-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600 disabled:opacity-50"
           disabled={pending}
           onClick={onContinue}
         >
-          {held ? "Pokračovat v rezervaci" : "Pokračovat"}
+          Pokračovat
         </Button>
+
+        {onClearSelection ? (
+          <Button
+            className="rounded-full bg-gray-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-gray-600 disabled:opacity-50"
+            disabled={pending}
+            onClick={onClearSelection}
+          >
+            Zrušit
+          </Button>
+        ) : null}
       </div>
     </div>
   );
@@ -90,7 +91,8 @@ export function EventPage() {
   const { service } = useRuntime();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const releasedSeatIds = useLocation({ select: (location) => location.state.releasedSeatIds });
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(releasedSeatIds));
   const [activeCredentials, setActiveCredentials] = useState(() =>
     getActiveOrderCredentials(),
   );
@@ -98,6 +100,31 @@ export function EventPage() {
     queryKey: ["seat-map"],
     queryFn: () => service.getSeatMap(),
   });
+  const eventId = seatMap.data?.event.id;
+  const availability = useQuery({
+    queryKey: ["seat-availability", eventId],
+    queryFn: () => service.getSeatAvailability(eventId!),
+    enabled: Boolean(eventId),
+    refetchInterval: 5000,
+    retry: false,
+  });
+  const seats = useMemo(() => {
+    if (!seatMap.data || !availability.data) return [];
+    const unavailable = new Map(
+      availability.data.unavailable.map((seat) => [seat.id, seat]),
+    );
+    return seatMap.data.seats.map((seat): SeatDto => {
+      const current = unavailable.get(seat.id);
+      return {
+        ...seat,
+        status:
+          seat.status === "RESERVED"
+            ? "RESERVED"
+            : (current?.status ?? "AVAILABLE"),
+        holdExpiresAt: current?.holdExpiresAt,
+      };
+    });
+  }, [seatMap.data, availability.data]);
   const activeOrder = useQuery({
     queryKey: ["active-order", activeCredentials?.orderId],
     queryFn: () => service.getOrder(activeCredentials!),
@@ -108,11 +135,20 @@ export function EventPage() {
   useEffect(
     () =>
       service.subscribeToSeatChanges(() => {
-        void queryClient.invalidateQueries({ queryKey: ["seat-map"] });
+        void queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
         void queryClient.invalidateQueries({ queryKey: ["active-order"] });
       }),
     [queryClient, service],
   );
+
+  useEffect(() => {
+    if (!releasedSeatIds) return;
+    void navigate({
+      to: "/",
+      replace: true,
+      state: (state) => ({ ...state, releasedSeatIds: undefined }),
+    });
+  }, [navigate, releasedSeatIds]);
 
   useEffect(() => {
     if (!activeCredentials || activeOrder.isPending) return;
@@ -130,21 +166,21 @@ export function EventPage() {
   ]);
 
   useEffect(() => {
-    if (!seatMap.data) return;
+    if (!availability.data || availability.isFetching) return;
     const available = new Set(
-      seatMap.data.seats
+      seats
         .filter((seat) => seat.status === "AVAILABLE")
         .map((seat) => seat.id),
     );
-    setSelected(
-      (current) =>
-        new Set([...current].filter((seatId) => available.has(seatId))),
-    );
-  }, [seatMap.data]);
+    setSelected((current) => {
+      const remaining = [...current].filter((seatId) => available.has(seatId));
+      return remaining.length === current.size ? current : new Set(remaining);
+    });
+  }, [availability.data, availability.isFetching, seats, selected]);
 
   const selectedSeats = useMemo(
-    () => seatMap.data?.seats.filter((seat) => selected.has(seat.id)) ?? [],
-    [seatMap.data, selected],
+    () => seats.filter((seat) => selected.has(seat.id)),
+    [seats, selected],
   );
   const heldOrder =
     activeOrder.data?.status === "PENDING" ? activeOrder.data : null;
@@ -161,26 +197,25 @@ export function EventPage() {
         orderId: reservation.orderId,
         accessToken: reservation.accessToken,
       });
-      await queryClient.invalidateQueries({ queryKey: ["seat-map"] });
+      await queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
       await navigate({
         to: "/checkout/$orderId",
         params: { orderId: reservation.orderId },
       });
     },
     onError: () =>
-      void queryClient.invalidateQueries({ queryKey: ["seat-map"] }),
+      void queryClient.invalidateQueries({ queryKey: ["seat-availability"] }),
   });
 
-  const changeSeats = useMutation({
-    mutationFn: () => service.cancelOrder(activeCredentials!),
-    onSuccess: async () => {
-      setSelected(new Set(heldOrder?.seats.map((seat) => seat.id)));
-      clearActiveOrder(activeCredentials!.orderId);
-      setActiveCredentials(null);
-      await queryClient.invalidateQueries({ queryKey: ["seat-map"] });
-      await queryClient.removeQueries({ queryKey: ["active-order"] });
-    },
-  });
+  const changeSeats = useChangeSeats();
+  const changeHeldSeats = () => {
+    changeSeats.confirmChange(activeCredentials!, {
+      onSuccess: () => {
+        setSelected(new Set(heldOrder?.seats.map((seat) => seat.id)));
+        setActiveCredentials(null);
+      },
+    });
+  };
 
   const toggle = (seat: SeatDto) => {
     if (heldOrder) return;
@@ -201,23 +236,24 @@ export function EventPage() {
     });
   };
 
-  if (seatMap.isPending)
+  if (seatMap.isPending || (seatMap.data && availability.isPending))
     return (
       <div className="mx-auto max-w-3xl px-4 py-8">
         <div className="h-[520px] animate-pulse rounded-2xl bg-slate-200" />
       </div>
     );
-  if (seatMap.isError || !seatMap.data)
+  if (!seatMap.data || (!availability.data && availability.isError))
     return (
       <div className="mx-auto max-w-3xl px-4 py-8">
         <Notice className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          Could not load the seating map. Check the backend configuration and
-          retry.
+          Dostupnost míst nelze načíst. Zkontrolujte připojení a obnovte
+          stránku.
         </Notice>
       </div>
     );
 
-  const { event, seats } = seatMap.data;
+  const { event } = seatMap.data;
+  const availabilityUnavailable = availability.isError || seatMap.isError;
   const cartSeats = heldOrder?.seats ?? selectedSeats;
   const total =
     heldOrder?.totalMinor ??
@@ -240,7 +276,7 @@ export function EventPage() {
         to: "/checkout/$orderId",
         params: { orderId: activeCredentials.orderId },
       });
-    } else {
+    } else if (!availabilityUnavailable) {
       reserve.mutate();
     }
   };
@@ -267,6 +303,23 @@ export function EventPage() {
                 </span>
               </div>
             </div>
+
+            {availabilityUnavailable ? (
+              <Notice className="mx-5 my-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                Dostupnost míst se nepodařilo aktualizovat. Rezervace je do
+                obnovení připojení pozastavena.
+                <Button
+                  type="button"
+                  className="ml-2 underline"
+                  onClick={() => {
+                    void seatMap.refetch();
+                    void availability.refetch();
+                  }}
+                >
+                  Zkusit znovu
+                </Button>
+              </Notice>
+            ) : null}
 
             {/* LEGEND */}
             <div
@@ -295,6 +348,10 @@ export function EventPage() {
               <span className="flex items-center gap-2">
                 <i className="h-2.5 w-2.5 rounded-full bg-slate-300" />
                 Obsazené
+              </span>
+              <span className="flex items-center gap-2">
+                <i className="h-2.5 w-2.5 rounded-full bg-slate-500" />
+                Rezervace pořadatele
               </span>
             </div>
 
@@ -371,7 +428,7 @@ export function EventPage() {
             <Button
               className="mt-4 w-full rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
               disabled={changeSeats.isPending}
-              onClick={() => changeSeats.mutate()}
+              onClick={changeHeldSeats}
             >
               {changeSeats.isPending ? "Uvolňuji sedadla…" : "Změnit sedadla"}
             </Button>
@@ -397,7 +454,11 @@ export function EventPage() {
           ) : null}
           <Button
             className="my-4 w-full rounded-full bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={heldOrder ? false : !selected.size || reserve.isPending}
+            disabled={
+              heldOrder
+                ? false
+                : !selected.size || reserve.isPending || availabilityUnavailable
+            }
             onClick={continueCheckout}
           >
             {heldOrder
@@ -417,10 +478,14 @@ export function EventPage() {
         <MobileBookingBar
           seatCount={cartSeats.length}
           totalLabel={formatMoney(total, event.currency)}
-          pending={reserve.isPending || changeSeats.isPending}
+          pending={
+            reserve.isPending ||
+            changeSeats.isPending ||
+            (!heldOrder && availabilityUnavailable)
+          }
           held={Boolean(heldOrder)}
           onContinue={continueCheckout}
-          onChangeSeats={heldOrder ? () => changeSeats.mutate() : undefined}
+          onChangeSeats={heldOrder ? changeHeldSeats : undefined}
           onClearSelection={
             !heldOrder && selected.size ? clearSelection : undefined
           }

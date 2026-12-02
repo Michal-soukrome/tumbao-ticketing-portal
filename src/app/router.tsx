@@ -5,6 +5,7 @@ import { CheckoutPage } from '../routes/checkout-page'
 import { OrderPage } from '../routes/order-page'
 import { AdminPage } from '../routes/admin-page'
 import { ScannerPage } from '../routes/scanner-page'
+import { PrivacyPage } from '../routes/privacy-page'
 
 const rootRoute = createRootRoute({ component: RootLayout })
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: EventPage })
@@ -12,10 +13,15 @@ const checkoutRoute = createRoute({ getParentRoute: () => rootRoute, path: '/che
 const orderRoute = createRoute({ getParentRoute: () => rootRoute, path: '/order/$orderId', component: () => { const { orderId } = orderRoute.useParams(); return <OrderPage orderId={orderId} /> } })
 const adminRoute = createRoute({ getParentRoute: () => rootRoute, path: '/admin', component: AdminPage })
 const scannerRoute = createRoute({ getParentRoute: () => rootRoute, path: '/admin/scan', component: ScannerPage })
+const privacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/privacy', component: PrivacyPage })
 
-const routeTree = rootRoute.addChildren([indexRoute, checkoutRoute, orderRoute, adminRoute, scannerRoute])
+const routeTree = rootRoute.addChildren([indexRoute, checkoutRoute, orderRoute, adminRoute, scannerRoute, privacyRoute])
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })
 
 declare module '@tanstack/react-router' {
   interface Register { router: typeof router }
+}
+
+declare module '@tanstack/history' {
+  interface HistoryState { releasedSeatIds?: string[] }
 }

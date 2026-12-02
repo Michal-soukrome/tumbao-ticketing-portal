@@ -9,7 +9,12 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useRuntime } from "../app/runtime-context";
 import { Badge, Card, Notice } from "../components/ui";
-import { formatMoney, orderStatusLabel } from "../domain/models";
+import {
+  formatMoney,
+  orderStatusLabel,
+  seatLabel,
+  ticketStatusLabel,
+} from "../domain/models";
 
 const toneFor = (status: string) =>
   status === "PAID"
@@ -25,13 +30,6 @@ const toneFor = (status: string) =>
 // assuming they forward `className`/`tone` onto their root element. `Badge`
 // still receives its `tone` prop as before since that's presumably driving
 // its own internal color classes, not something to convert here.
-
-const statCards = [
-  { icon: Banknote, label: "Tržby" },
-  { icon: TicketCheck, label: "Prodána místa" },
-  { icon: Armchair, label: "Držená místa" },
-  { icon: Activity, label: "Odbaveno" },
-] as const;
 
 export function AdminPage() {
   const { service, testMode } = useRuntime();
@@ -126,6 +124,7 @@ export function AdminPage() {
                 <th className="py-2 pr-4 font-medium">Objednávka</th>
                 <th className="py-2 pr-4 font-medium">Zákazník</th>
                 <th className="py-2 pr-4 font-medium">Místa</th>
+                <th className="py-2 pr-4 font-medium">Kódy vstupenek</th>
                 <th className="py-2 pr-4 font-medium">Celkem</th>
                 <th className="py-2 pr-4 font-medium">Stav</th>
               </tr>
@@ -154,6 +153,27 @@ export function AdminPage() {
                   </td>
                   <td className="py-3 pr-4 text-slate-700">
                     {order.seatLabels.join(", ")}
+                  </td>
+                  <td className="py-3 pr-4 text-slate-700">
+                    {order.tickets === undefined ? (
+                      <span className="text-slate-500">Nedostupné</span>
+                    ) : order.tickets.length === 0 ? (
+                      <span className="text-slate-500">—</span>
+                    ) : (
+                      <ul className="space-y-2">
+                        {order.tickets.map((ticket) => (
+                          <li key={ticket.ticketCode}>
+                            <strong className="block font-mono">
+                              {ticket.ticketCode}
+                            </strong>
+                            <span className="block text-xs">
+                              {seatLabel(ticket.seat)} ·{" "}
+                              {ticketStatusLabel(ticket.status)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </td>
                   <td className="py-3 pr-4 font-medium text-slate-900">
                     {formatMoney(order.totalMinor, order.currency)}
