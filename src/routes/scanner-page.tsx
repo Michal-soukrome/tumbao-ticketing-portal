@@ -104,7 +104,7 @@ export function ScannerPage() {
     <div className="mx-auto max-w-md px-4 py-8">
       <div className="flex flex-col gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
             Personál u vstupu
           </p>
           <h1 className="mt-1 text-3xl font-bold text-slate-900">
@@ -127,7 +127,7 @@ export function ScannerPage() {
               className={
                 scanning
                   ? "flex w-full items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                  : "flex w-full items-center justify-center gap-2 rounded-full bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600"
+                  : "flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary"
               }
               onClick={scanning ? stopCamera : startCamera}
             >

@@ -66,7 +66,7 @@ function MobileBookingBar({
           </Button>
         ) : null}
         <Button
-          className="rounded-full bg-rose-500 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600 disabled:opacity-50"
+          className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary disabled:opacity-50"
           disabled={pending}
           onClick={onContinue}
         >
@@ -242,13 +242,13 @@ export function EventPage() {
 
   if (seatMap.isPending || (seatMap.data && availability.isPending))
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
+      <div className="px-4 py-8">
         <div className="h-[520px] animate-pulse rounded-2xl bg-slate-200" />
       </div>
     );
   if (!seatMap.data || (!availability.data && availability.isError))
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
+      <div className="px-4 py-8">
         <Notice className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           Dostupnost míst nelze načíst. Zkontrolujte připojení a obnovte
           stránku.
@@ -336,7 +336,7 @@ export function EventPage() {
               </span>
 
               <span className="flex items-center gap-2">
-                <i className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                <i className="h-2.5 w-2.5 rounded-full bg-primary" />
                 Vybrané
               </span>
 
@@ -373,7 +373,7 @@ export function EventPage() {
 
         {/* BOOKING SUMMARY */}
         <Card className="sticky top-4 h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:p-6">
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
             {heldOrder ? "Vámi držená místa" : "Váš výběr"}
           </p>
           <h2 className="mt-1 text-xl font-semibold text-slate-900">
@@ -404,7 +404,7 @@ export function EventPage() {
             </p>
           )}
           <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-4">
-            <span className="text-sm font-medium text-slate-600">Total</span>
+            <span className="text-sm font-medium text-slate-600">Celkem</span>
             <strong className="text-lg font-semibold text-slate-900">
               {formatMoney(total, event.currency)}
             </strong>
@@ -457,7 +457,7 @@ export function EventPage() {
             </Notice>
           ) : null}
           <Button
-            className="my-4 w-full rounded-full bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="my-4 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
             disabled={
               heldOrder
                 ? false
@@ -473,7 +473,7 @@ export function EventPage() {
           </Button>
           <p className="flex items-center gap-2 text-xs text-slate-500">
             <ShieldCheck size={17} className="shrink-0 text-slate-400" />
-            Místa jsou držena atomicky po dobu 10 minut.
+            Místa Vám jsou držena po dobu 10 minut.
           </p>
         </Card>
       </div>

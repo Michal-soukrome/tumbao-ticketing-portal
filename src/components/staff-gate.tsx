@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type PropsWithChildren } from "react";
+import { useEffect, useState, type FormEvent, type PropsWithChildren } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createPortal } from "react-dom";
 import { useRuntime } from "../app/runtime-context";
 import { Button, Card, Input, Notice } from "./ui";
 
@@ -15,24 +16,32 @@ export function StaffGate({ children }: PropsWithChildren) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    setFooterSlot(document.getElementById("staff-logout-slot"));
+  }, []);
 
   if (!staffAuth) return <>{children}</>;
   if (session.isPending) return null;
   if (session.data)
     return (
       <>
-        <div className="mx-auto flex max-w-6xl justify-end px-4 pt-4">
-          <Button
-            className="text-sm text-slate-500 hover:text-slate-900 hover:underline"
-            onClick={async () => {
-              await staffAuth.signOut();
-              queryClient.clear();
-              await session.refetch();
-            }}
-          >
-            Odhlásit
-          </Button>
-        </div>
+        {footerSlot
+          ? createPortal(
+              <Button
+                className="text-sm text-white/90 hover:text-white hover:underline"
+                onClick={async () => {
+                  await staffAuth.signOut();
+                  queryClient.clear();
+                  await session.refetch();
+                }}
+              >
+                Odhlásit
+              </Button>,
+              footerSlot,
+            )
+          : null}
         {children}
       </>
     );
@@ -79,7 +88,7 @@ export function StaffGate({ children }: PropsWithChildren) {
             </Notice>
           ) : null}
           <Button
-            className="rounded-full bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-600"
+            className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary"
             type="submit"
           >
             Přihlásit

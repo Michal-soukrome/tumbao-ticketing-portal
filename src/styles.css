@@ -21,6 +21,8 @@
   --line: #deddd7;
   --muted: #6d7280;
   --green: #17765b;
+  --primary: #931343;
+  --secondary: #d61a5e;
 }
 
 * {
@@ -38,5 +40,28 @@
   button {
     font-family: "Rubik", sans-serif;
     font-weight: 600;
+  }
+  p,
+  span {
+    font-family: "Rubik", sans-serif;
+    font-weight: 400;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .bg-primary {
+    background-color: var(--primary);
+  }
+  .bg-secondary {
+    background-color: var(--secondary);
+  }
+  .text-primary {
+    color: var(--primary);
+  }
+  .text-secondary {
+    color: var(--secondary);
   }
 }

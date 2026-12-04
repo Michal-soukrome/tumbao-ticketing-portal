@@ -74,7 +74,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
 
   if (!credentials)
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <EmptyState title="Přístup k objednávce chybí">
           <p className="text-sm text-slate-600">
             Vraťte se na mapu sedadel a vytvořte novou rezervaci.
@@ -90,13 +90,13 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
     );
   if (order.isPending)
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <div className="h-[520px] animate-pulse rounded-2xl bg-slate-200" />
       </div>
     );
   if (order.isError || !order.data)
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <Notice className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           Tuto objednávku se nepodařilo načíst.
         </Notice>
@@ -104,7 +104,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
     );
   if (order.data.status !== "PENDING")
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <EmptyState title={orderStatusLabel(order.data.status)}>
           <Link
             to="/order/$orderId"
@@ -128,7 +128,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
             Pokladna · {order.data.orderNumber}
           </p>
           <h1 className="mt-1 text-3xl font-bold text-slate-900">Vaše údaje</h1>
@@ -208,7 +208,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
               .
             </p>
             <Button
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-rose-500 px-4 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
               type="submit"
               disabled={submit.isPending || changeSeats.isPending}
             >
@@ -222,7 +222,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
           </form>
         </Card>
         <Card className="sticky top-4 h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
             Rezervovaná místa
           </p>
           <div>

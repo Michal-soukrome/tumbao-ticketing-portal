@@ -16,7 +16,7 @@ import { TestModeBanner } from "../components/test-mode-banner";
 const navLinkClass =
   "flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-[#D61A5E]";
 
-const navLinkActiveClass = "text-[#D61A5E] hover:text-[#D61A5E]";
+const navLinkActiveClass = "underline decoration-2 underline-offset-4";
 
 const socialLinks = [
   {
@@ -77,7 +77,7 @@ export function RootLayout() {
               href="https://tumbao.cz/e-shop/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-[#931343] px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-[#931343]"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
             >
               <ShoppingBasket size={14} />
               E-SHOP
@@ -85,7 +85,7 @@ export function RootLayout() {
 
             <a
               href="tel:+420603555461"
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-[#931343] px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-[#931343]"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
             >
               <Phone size={14} />
               +420 603 555 461
@@ -107,10 +107,11 @@ export function RootLayout() {
           {/* Desktop navigation */}
           <nav
             aria-label="Hlavní navigace"
-            className="hidden items-center gap-8 lg:flex"
+            className="hidden items-center gap-4 lg:flex"
           >
             <Link
               to="/"
+              activeOptions={{ exact: true }}
               className={navLinkClass}
               activeProps={{
                 className: `${navLinkClass} ${navLinkActiveClass}`,
@@ -121,6 +122,7 @@ export function RootLayout() {
 
             <Link
               to="/admin"
+              activeOptions={{ exact: true }}
               className={navLinkClass}
               activeProps={{
                 className: `${navLinkClass} ${navLinkActiveClass}`,
@@ -131,6 +133,7 @@ export function RootLayout() {
 
             <Link
               to="/admin/scan"
+              activeOptions={{ exact: true }}
               className={navLinkClass}
               activeProps={{
                 className: `${navLinkClass} ${navLinkActiveClass}`,
@@ -204,16 +207,16 @@ export function RootLayout() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#D61A5E] pt-6 text-white">
+      <footer className="bg-gradient-to-r from-[#931343] to-[#D61A5E] text-white">
         {/* Main footer */}
-        <div className="grid grid-cols-1 gap-10 px-6 py-10 md:grid-cols-2 md:gap-16">
+        <div className="max-w-6xl mx-auto grid grid-cols-1 gap-10 px-6 py-10 md:grid-cols-2 md:gap-16">
           {/* Social networks */}
           <div>
             <h2 className="mb-5 text-lg font-semibold text-white">
               Sociální sítě
             </h2>
 
-            <ul className="flex flex-wrap gap-x-6 gap-y-4">
+            <ul className="flex flex-col gap-x-6 gap-y-4">
               {socialLinks.map(({ label, href, Icon }) => (
                 <li key={label}>
                   <a
@@ -222,11 +225,6 @@ export function RootLayout() {
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-sm text-white/90 underline-offset-4 transition-opacity hover:text-white hover:underline"
                   >
-                    {Icon ? (
-                      <Icon size={17} />
-                    ) : (
-                      <span className="text-xs font-bold">TikTok</span>
-                    )}
                     {label}
                   </a>
                 </li>
@@ -268,14 +266,16 @@ export function RootLayout() {
         </div>
 
         {/* Bottom footer */}
-        <div className="bg-[#931343]">
-          <div className="flex flex-col items-center justify-between gap-4 px-6 py-6 text-sm text-white/90 md:flex-row">
+        <div className="border-t border-white/20">
+          <div className="max-w-6xl mx-auto flex flex-col items-center justify-between gap-4 px-6 py-6 text-sm text-white/90 md:flex-row">
             <span>© 2012 - 2026 TUMBAO, z.s.</span>
+
+            <div id="staff-logout-slot" />
 
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-[#D61A5E] px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-[#931343]"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
             >
               <ArrowUp size={16} />
               Nahoru

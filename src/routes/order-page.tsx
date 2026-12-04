@@ -23,7 +23,7 @@ export function OrderPage({ orderId }: { orderId: string }) {
   });
   if (!credentials)
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <EmptyState title="Vyžadován bezpečný odkaz na objednávku">
           <p className="text-sm text-slate-600">
             Tento prohlížeč nemá přístupový token pro tuto objednávku.
@@ -39,13 +39,13 @@ export function OrderPage({ orderId }: { orderId: string }) {
     );
   if (order.isPending)
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <div className="h-[520px] animate-pulse rounded-2xl bg-slate-200" />
       </div>
     );
   if (order.isError || !order.data)
     return (
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className=" px-4 py-8">
         <Notice className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           Stav objednávky nelze načíst.
         </Notice>
@@ -71,10 +71,10 @@ export function OrderPage({ orderId }: { orderId: string }) {
     );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className=" px-4 py-8">
       <section className="flex flex-col items-center gap-2 py-10 text-center">
         <CheckCircle2 size={52} className="text-emerald-500" />
-        <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
           Platba potvrzena
         </p>
         <h1 className="text-3xl font-bold text-slate-900">
@@ -85,7 +85,7 @@ export function OrderPage({ orderId }: { orderId: string }) {
           {formatMoney(order.data.totalMinor, order.data.currency)}
         </p>
         <Button
-          className="mt-4 flex items-center gap-2 rounded-full bg-rose-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-600"
+          className="mt-4 flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary"
           onClick={() => window.print()}
         >
           <Printer size={18} /> Vytisknout vstupenky
