@@ -6,6 +6,8 @@ There is no standalone PostgreSQL service to provision: PostgreSQL is the databa
 
 For the recommendation on sharing infrastructure with the client's main system and possible future integration, see [backend topology](./docs/BACKEND.md#relationship-to-the-clients-main-system).
 Before launch, use the [production readiness checklist](./PRODUCTION_CHECKLIST.md).
+The pre-go-live demo payment and staff setup, and how to remove it, are in
+[DEMO_DEPLOYMENT.md](./DEMO_DEPLOYMENT.md).
 
 ## Run the complete local demo
 

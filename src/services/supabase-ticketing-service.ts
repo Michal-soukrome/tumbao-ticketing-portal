@@ -89,12 +89,27 @@ class SupabaseTicketingService implements TicketingService {
 }
 
 export function createSupabaseRuntime(): ServiceRuntime {
-  const client = createClient(
+  const supabase = createClient(
     requiredEnv("VITE_SUPABASE_URL"),
     requiredEnv("VITE_SUPABASE_ANON_KEY"),
     {
       auth: { persistSession: true, autoRefreshToken: true },
     },
   );
-  return { service: new SupabaseTicketingService(client), testMode: false };
+  return {
+    service: new SupabaseTicketingService(supabase),
+    testMode: false,
+    staffAuth: {
+      hasSession: async () =>
+        !!(await supabase.auth.getSession()).data.session,
+      signIn: async (email, password) => {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw new AppError("LOGIN_FAILED", error.message);
+      },
+      signOut: async () => void (await supabase.auth.signOut()),
+    },
+  };
 }

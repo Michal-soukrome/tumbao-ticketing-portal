@@ -40,3 +40,12 @@ verify_jwt = false
 
 [functions.create-payment]
 verify_jwt = false
+
+[functions.get-admin-stats]
+verify_jwt = false
+
+[functions.list-orders]
+verify_jwt = false
+
+[functions.checkin-ticket]
+verify_jwt = false

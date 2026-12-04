@@ -40,8 +40,15 @@ export interface TestModeControls {
   expirePendingOrders(): Promise<void>;
 }
 
+export interface StaffAuth {
+  hasSession(): Promise<boolean>;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+}
+
 export interface ServiceRuntime {
   service: TicketingService;
   testMode: boolean;
   testControls?: TestModeControls;
+  staffAuth?: StaffAuth;
 }

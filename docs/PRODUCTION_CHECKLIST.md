@@ -24,9 +24,14 @@ sales or admission. See [backend topology](./BACKEND.md),
 - [ ] Create separate staging and production Supabase projects; review and apply
       migrations and the approved seat data.
 - [ ] Implement and deploy all customer and staff APIs used by the frontend.
-      The repository currently contains `get-seat-map`,
-      `get-seat-availability`, `reserve-seats`, and `cancel-order` Edge
-      Functions.
+      The repository contains `get-seat-map`, `get-seat-availability`,
+      `reserve-seats`, `update-order-customer`, `get-order-status`,
+      `cancel-order`, `get-admin-stats`, `list-orders`, `checkin-ticket` and a
+      `create-payment` that is currently **demo fake pay only**.
+- [ ] Remove the demo payment path: replace `create-payment` with the real
+      provider flow, drop `demo_fake_pay()`, unset `DEMO_FAKE_PAYMENT` and
+      `VITE_DEMO_PAYMENT`, and purge demo orders. Follow
+      [DEMO_DEPLOYMENT.md](./DEMO_DEPLOYMENT.md).
 - [ ] Implement payment creation and verified provider webhooks. Finalize
       payment, inventory, and ticket issuance atomically and idempotently.
 - [ ] Handle failed, duplicated, delayed, and late payments, including
@@ -88,7 +93,10 @@ sales or admission. See [backend topology](./BACKEND.md),
 - [ ] Configure production secrets, allowed origins, HTTPS, monitoring, alerts,
       backups, and a tested restore procedure.
 - [ ] Build with `VITE_TEST_MODE` disabled; verify demo access and simulated
-      payments cannot be used in production.
+      payments cannot be used in production (`DEMO_FAKE_PAYMENT` unset,
+      `demo_fake_pay()` dropped, no demo banner).
+- [ ] Replace the dummy staff account with named accounts, strong passwords and
+      MFA; confirm sign-in rate limits.
 - [ ] Run lint, unit, end-to-end, database, and concurrency tests. Exercise real
       payment-provider sandbox callbacks and failure cases in staging.
 - [ ] Load-test seat-map availability polling and competing reservations with
