@@ -2,10 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Clock3, Printer } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { getOrderCredentials } from "../app/order-session";
+import { useEffect } from "react";
+import { clearActiveOrder, getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
 import { Badge, Button, Card, EmptyState, Notice } from "../components/ui";
-import { formatMoney, orderStatusLabel, seatLabel } from "../domain/models";
+import {
+  formatMoney,
+  orderStatusLabel,
+  seatLabel,
+  ticketStatusLabel,
+} from "../domain/models";
 
 // NOTE: same caveat as the other pages — `Badge`, `Button`, `Card`,
 // `EmptyState`, and `Notice` come from "../components/ui" and I'm assuming
@@ -21,6 +27,10 @@ export function OrderPage({ orderId }: { orderId: string }) {
     refetchInterval: (query) =>
       query.state.data?.status === "PENDING" ? 2500 : false,
   });
+  const isPaid = order.data?.status === "PAID";
+  useEffect(() => {
+    if (isPaid) clearActiveOrder(orderId);
+  }, [isPaid, orderId]);
   if (!credentials)
     return (
       <div className=" px-4 py-8">
@@ -78,7 +88,7 @@ export function OrderPage({ orderId }: { orderId: string }) {
           Platba potvrzena
         </p>
         <h1 className="text-3xl font-bold text-slate-900">
-          Vaše vstupenky jsou připraveny k odbavení
+          Vaše vstupenky jsou připraveny
         </h1>
         <p className="text-sm text-slate-600">
           Objednávka {order.data.orderNumber} ·{" "}
@@ -100,14 +110,14 @@ export function OrderPage({ orderId }: { orderId: string }) {
             <div className="flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-400">
               <span>TUMBAO 2027</span>
               <Badge tone={ticket.status === "VALID" ? "success" : "warning"}>
-                {ticket.status.replace("_", " ")}
+                {ticketStatusLabel(ticket.status)}
               </Badge>
             </div>
             <h2 className="mt-2 text-xl font-semibold text-slate-900">
               {seatLabel(ticket.seat)}
             </h2>
             <p className="text-sm text-slate-500">
-              29 May 2027 · GoJa Music Hall
+              29.5.2027 · GoJa Music Hall
             </p>
             <div className="my-2 rounded-xl border border-slate-200 p-3">
               <QRCodeSVG

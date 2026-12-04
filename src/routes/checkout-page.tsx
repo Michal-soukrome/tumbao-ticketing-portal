@@ -198,11 +198,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
             ) : null}
             <p className="text-sm text-slate-600">
               Informace o zpracování vašich údajů najdete v{" "}
-              <Link
-                to="/privacy"
-                className="text-rose-700 underline"
-                target="_blank"
-              >
+              <Link to="/privacy" className="text-rose-700 underline">
                 ochraně osobních údajů
               </Link>
               .

@@ -215,6 +215,23 @@ describe("MockTicketingService", () => {
     expect(paid?.tickets?.map((ticket) => ticket.seat.id)).toEqual(seatIds);
   });
 
+  it("pages and searches orders by number, customer and ticket code", async () => {
+    const all = await service.listOrders({ limit: 1000 });
+    expect(await service.listOrders({ limit: 1 })).toHaveLength(1);
+    expect(await service.listOrders({ offset: all.length })).toEqual([]);
+    const target = all.find((order) => order.tickets?.length);
+    if (!target?.tickets) throw new Error("Expected a seeded paid order");
+    const byCode = await service.listOrders({
+      search: target.tickets[0]!.ticketCode.toLowerCase(),
+    });
+    expect(byCode.map((order) => order.id)).toContain(target.id);
+    const byNumber = await service.listOrders({ search: target.orderNumber });
+    expect(byNumber.map((order) => order.id)).toContain(target.id);
+    expect(await service.listOrders({ search: "no-such-order-zzz" })).toEqual(
+      [],
+    );
+  });
+
   it("restores the deterministic sample after reset", async () => {
     await service.checkinTicket("TUM-DEMO-001");
     await service.reset();

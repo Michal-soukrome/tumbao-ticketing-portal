@@ -14,6 +14,12 @@ export interface OrderCredentials {
   accessToken: string;
 }
 
+export interface ListOrdersOptions {
+  search?: string;
+  offset?: number;
+  limit?: number;
+}
+
 export interface TicketingService {
   getSeatMap(): Promise<SeatMapDto>;
   getSeatAvailability(eventId: string): Promise<SeatAvailabilityDto>;
@@ -34,7 +40,7 @@ export interface TicketingService {
     { kind: "redirect"; url: string } | { kind: "paid"; order: OrderDto }
   >;
   getAdminStats(): Promise<AdminStatsDto>;
-  listOrders(): Promise<AdminOrderDto[]>;
+  listOrders(options?: ListOrdersOptions): Promise<AdminOrderDto[]>;
   checkinTicket(tokenOrCode: string): Promise<CheckinResult>;
   subscribeToSeatChanges(onChange: () => void): () => void;
 }

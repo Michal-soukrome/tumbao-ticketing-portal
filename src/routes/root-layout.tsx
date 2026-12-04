@@ -1,7 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ScanLine,
   Menu,
   X,
   Youtube,
@@ -67,7 +66,10 @@ export function RootLayout() {
       setActiveCredentials(getActiveOrderCredentials());
     window.addEventListener(ACTIVE_ORDER_CHANGED_EVENT, refreshActiveOrder);
     return () =>
-      window.removeEventListener(ACTIVE_ORDER_CHANGED_EVENT, refreshActiveOrder);
+      window.removeEventListener(
+        ACTIVE_ORDER_CHANGED_EVENT,
+        refreshActiveOrder,
+      );
   }, []);
 
   useEffect(() => {
@@ -121,7 +123,7 @@ export function RootLayout() {
               className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
             >
               <ShoppingBasket size={14} />
-              E-SHOP
+              Tumbao e-shop
             </a>
 
             <a
@@ -146,6 +148,19 @@ export function RootLayout() {
           >
             Galavečer Tumbao 2027
           </Link>
+
+          {heldOrder ? (
+            <div
+              role="timer"
+              aria-label="Čas do uvolnění rezervace"
+              className="order-last flex w-full items-center justify-center rounded-full bg-amber-50 px-4 py-2 text-sm text-amber-900 lg:order-none lg:w-auto border border-amber-400"
+            >
+              <HoldCountdown
+                expiresAt={heldOrder.expiresAt}
+                onExpired={() => void activeOrder.refetch()}
+              />
+            </div>
+          ) : null}
 
           {/* Desktop navigation */}
           <nav
@@ -182,23 +197,9 @@ export function RootLayout() {
                 className: `${navLinkClass} ${navLinkActiveClass}`,
               }}
             >
-              <ScanLine size={17} />
               Ověření vstupu
             </Link>
           </nav>
-
-          {heldOrder ? (
-            <div
-              role="timer"
-              aria-label="Čas do uvolnění rezervace"
-              className="order-last flex w-full items-center justify-center rounded-full bg-amber-50 px-4 py-2 text-sm text-amber-900 lg:order-none lg:w-auto"
-            >
-              <HoldCountdown
-                expiresAt={heldOrder.expiresAt}
-                onExpired={() => void activeOrder.refetch()}
-              />
-            </div>
-          ) : null}
 
           {/* Mobile hamburger */}
           <button
@@ -249,7 +250,6 @@ export function RootLayout() {
                   className: `${navLinkClass} ${navLinkActiveClass}`,
                 }}
               >
-                <ScanLine size={17} />
                 Ověření vstupu
               </Link>
             </div>
@@ -265,7 +265,7 @@ export function RootLayout() {
       {/* Footer */}
       <footer className="bg-gradient-to-r from-[#931343] to-[#D61A5E] text-white">
         {/* Main footer */}
-        <div className="max-w-6xl mx-auto grid grid-cols-1 gap-10 px-6 py-10 md:grid-cols-2 md:gap-16">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 gap-10 px-6 py-10 md:grid-cols-2 md:gap-16">
           {/* Social networks */}
           <div>
             <h2 className="mb-5 text-lg font-semibold text-white">
@@ -323,7 +323,7 @@ export function RootLayout() {
 
         {/* Bottom footer */}
         <div className="border-t border-white/20">
-          <div className="max-w-6xl mx-auto flex flex-col items-center justify-between gap-4 px-6 py-6 text-sm text-white/90 md:flex-row">
+          <div className="max-w-5xl mx-auto flex flex-col items-center justify-between gap-4 px-6 py-6 text-sm text-white/90 md:flex-row">
             <span>© 2012 - 2026 TUMBAO, z.s.</span>
 
             <div id="staff-logout-slot" />

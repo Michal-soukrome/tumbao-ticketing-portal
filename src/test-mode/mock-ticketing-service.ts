@@ -19,6 +19,7 @@ import {
   type TicketDto,
 } from "../domain/models";
 import type {
+  ListOrdersOptions,
   OrderCredentials,
   ServiceRuntime,
   TicketingService,
@@ -481,9 +482,26 @@ export class MockTicketingService implements TicketingService {
     };
   }
 
-  async listOrders(): Promise<AdminOrderDto[]> {
+  async listOrders({
+    search,
+    offset = 0,
+    limit = 50,
+  }: ListOrdersOptions = {}): Promise<AdminOrderDto[]> {
     const state = this.readCurrent();
-    return [...state.orders].reverse().map((order) => ({
+    const term = search?.trim().toLowerCase();
+    const matches = (order: (typeof state.orders)[number]) =>
+      !term ||
+      [order.orderNumber, order.customer?.name, order.customer?.email].some(
+        (value) => value?.toLowerCase().includes(term),
+      ) ||
+      this.toOrder(state, order).tickets.some((ticket) =>
+        ticket.ticketCode.toLowerCase().includes(term),
+      );
+    return [...state.orders]
+      .reverse()
+      .filter(matches)
+      .slice(offset, offset + limit)
+      .map((order) => ({
       id: order.id,
       orderNumber: order.orderNumber,
       status: order.status,

@@ -84,7 +84,8 @@ class SupabaseTicketingService implements TicketingService {
     });
   getAdminStats: TicketingService["getAdminStats"] = () =>
     this.invoke("get-admin-stats");
-  listOrders: TicketingService["listOrders"] = () => this.invoke("list-orders");
+  listOrders: TicketingService["listOrders"] = (options) =>
+    this.invoke("list-orders", { ...options });
   checkinTicket: TicketingService["checkinTicket"] = (tokenOrCode) =>
     this.invoke("checkin-ticket", { token_or_code: tokenOrCode });
 

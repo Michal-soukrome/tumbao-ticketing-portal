@@ -365,7 +365,8 @@ export function EventPage() {
               </span>
 
               <span className="flex items-center gap-2">
-                <i className="h-2.5 w-2.5 rounded-full bg-amber-400" />V držení
+                <i className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                Aktuálně někým v držení
               </span>
 
               <span className="flex items-center gap-2">
@@ -375,7 +376,7 @@ export function EventPage() {
 
               <span className="flex items-center gap-2">
                 <i className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                Obsazené
+                Již obsazené
               </span>
               <span className="flex items-center gap-2">
                 <i className="h-2.5 w-2.5 rounded-full bg-slate-500" />

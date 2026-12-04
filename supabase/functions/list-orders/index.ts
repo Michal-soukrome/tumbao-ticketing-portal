@@ -1,7 +1,14 @@
+import { z } from "npm:zod@4";
 import { preflight } from "../_shared/cors.ts";
 import { apiError, json, methodNotAllowed } from "../_shared/http.ts";
 import { requireStaff } from "../_shared/staff.ts";
 import { serviceClient } from "../_shared/supabase.ts";
+
+const requestSchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  offset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(100).default(50),
+});
 
 Deno.serve(async (request) => {
   const optionsResponse = preflight(request);
@@ -12,14 +19,36 @@ Deno.serve(async (request) => {
     const staff = await requireStaff(request, ["ADMIN"]);
     if ("response" in staff) return staff.response;
 
-    // shortcut: newest 200 orders only, no pagination; add paging when volume needs it.
-    const { data, error } = await serviceClient()
+    const parsed = requestSchema.safeParse(await request.json().catch(() => ({})));
+    if (!parsed.success) return apiError("INVALID_REQUEST", "The request is invalid.", 400);
+    const { search, offset, limit } = parsed.data;
+
+    const client = serviceClient();
+    let query = client
       .from("orders")
       .select(`id, order_number, status, customer_name, customer_email, total_minor, currency, created_at,
         order_seats(seats(section, row_label, seat_number)),
         tickets(ticket_code, status, seat_id, seats(section, row_label, seat_number))`)
       .order("created_at", { ascending: false })
-      .limit(200);
+      .range(offset, offset + limit - 1);
+
+    // Strip characters that have meaning in PostgREST filters and LIKE patterns.
+    const term = search?.replace(/[,()%*_\\]/g, " ").trim();
+    if (term) {
+      const { data: matched, error: ticketError } = await client
+        .from("tickets")
+        .select("order_id")
+        .ilike("ticket_code", `%${term}%`)
+        .limit(200);
+      if (ticketError) throw ticketError;
+      const ids = [...new Set((matched ?? []).map((row: any) => row.order_id))];
+      const filters = ["order_number", "customer_name", "customer_email"].map(
+        (column) => `${column}.ilike.%${term}%`,
+      );
+      if (ids.length > 0) filters.push(`id.in.(${ids.join(",")})`);
+      query = query.or(filters.join(","));
+    }
+    const { data, error } = await query;
     if (error) throw error;
 
     return json(

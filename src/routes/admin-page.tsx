@@ -1,11 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 import {
   Activity,
   Armchair,
   Banknote,
   ScanLine,
+  Search,
   TicketCheck,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useRuntime } from "../app/runtime-context";
 import { Badge, Card, Notice } from "../components/ui";
@@ -32,23 +38,36 @@ const toneFor = (status: string) =>
 // still receives its `tone` prop as before since that's presumably driving
 // its own internal color classes, not something to convert here.
 
+const PAGE_SIZE = 50;
+
 export function AdminPage() {
   const { service, testMode } = useRuntime();
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
   const stats = useQuery({
     queryKey: ["admin-stats"],
     queryFn: () => service.getAdminStats(),
   });
-  const orders = useQuery({
-    queryKey: ["admin-orders"],
-    queryFn: () => service.listOrders(),
+  const orders = useInfiniteQuery({
+    queryKey: ["admin-orders", search],
+    queryFn: ({ pageParam }) =>
+      service.listOrders({ search, offset: pageParam, limit: PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.length < PAGE_SIZE ? undefined : pages.length * PAGE_SIZE,
+    placeholderData: keepPreviousData,
   });
-  if (stats.isPending || orders.isPending)
+  if (stats.isPending)
     return (
       <div className=" px-4 py-8">
         <div className="h-[520px] animate-pulse rounded-2xl bg-slate-200" />
       </div>
     );
-  if (!stats.data || !orders.data)
+  if (!stats.data || orders.isError)
     return (
       <div className=" px-4 py-8">
         <Notice className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -56,6 +75,7 @@ export function AdminPage() {
         </Notice>
       </div>
     );
+  const orderRows = orders.data?.pages.flat() ?? [];
   return (
     <div className=" px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -89,8 +109,8 @@ export function AdminPage() {
               "Tržby",
               formatMoney(stats.data.revenueMinor, stats.data.currency),
             ],
-            [TicketCheck, "Prodána místa", stats.data.soldSeats],
-            [Armchair, "Držená místa", stats.data.heldSeats],
+            [TicketCheck, "Prodaná místa", stats.data.soldSeats],
+            [Armchair, "Právě držená místa", stats.data.heldSeats],
             [Activity, "Odbaveno", stats.data.checkedInTickets],
           ] as const
         ).map(([Icon, label, value]) => (
@@ -115,9 +135,23 @@ export function AdminPage() {
             <h2 className="text-xl font-semibold text-slate-900">Objednávky</h2>
           </div>
           <span className="text-sm text-slate-500">
-            {orders.data.length} celkem
+            Zobrazeno {orderRows.length}
           </span>
         </div>
+        <label className="relative mb-4 block">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Hledat číslo objednávky, jméno, e-mail nebo kód vstupenky"
+            aria-label="Hledat objednávky"
+            className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-primary"
+          />
+        </label>
         <div className="-mx-6 overflow-x-auto px-6">
           <table className="w-full min-w-[720px] border-collapse text-left text-sm">
             <thead>
@@ -131,7 +165,7 @@ export function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              {orders.data.map((order) => (
+              {orderRows.map((order) => (
                 <tr
                   key={order.id}
                   className="border-b border-slate-100 align-top last:border-0"
@@ -191,6 +225,25 @@ export function AdminPage() {
             </tbody>
           </table>
         </div>
+        {orders.isPending ? (
+          <p className="mt-4 text-center text-sm text-slate-500">Načítání…</p>
+        ) : orderRows.length === 0 ? (
+          <p className="mt-4 text-center text-sm text-slate-500">
+            Žádné objednávky nenalezeny.
+          </p>
+        ) : null}
+        {orders.hasNextPage ? (
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => void orders.fetchNextPage()}
+              disabled={orders.isFetchingNextPage}
+              className="rounded-full border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              {orders.isFetchingNextPage ? "Načítání…" : "Načíst další"}
+            </button>
+          </div>
+        ) : null}
       </Card>
     </div>
   );
