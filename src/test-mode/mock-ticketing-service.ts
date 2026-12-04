@@ -295,6 +295,7 @@ export class MockTicketingService implements TicketingService {
   async reserveSeats(
     eventId: string,
     seatIds: string[],
+    continuation?: OrderCredentials,
   ): Promise<ReservationDto> {
     const state = this.readCurrent();
     if (eventId !== state.event.id)
@@ -323,9 +324,34 @@ export class MockTicketingService implements TicketingService {
         unavailable,
       );
 
+    const previousOrder = continuation
+      ? state.orders.find(
+          (order) =>
+            order.id === continuation.orderId &&
+            order.accessToken === continuation.accessToken,
+        )
+      : undefined;
+    if (continuation && !previousOrder)
+      throw new AppError("ORDER_NOT_FOUND", "The previous order was not found.");
+    if (previousOrder && previousOrder.status !== "CANCELLED")
+      throw new AppError(
+        "ORDER_NOT_CANCELLABLE",
+        "The previous reservation must be cancelled before changing seats.",
+      );
+    if (
+      previousOrder &&
+      new Date(previousOrder.expiresAt).getTime() <= this.now()
+    )
+      throw new AppError(
+        "HOLD_WINDOW_EXPIRED",
+        "The original reservation time limit has expired.",
+      );
+
     const orderId = randomToken("order");
     const accessToken = randomToken("access");
-    const expiresAt = new Date(this.now() + HOLD_DURATION_MS).toISOString();
+    const expiresAt =
+      previousOrder?.expiresAt ??
+      new Date(this.now() + HOLD_DURATION_MS).toISOString();
     const order: StoredOrder = {
       id: orderId,
       orderNumber: `TUM-2027-${String(state.sequence).padStart(5, "0")}`,

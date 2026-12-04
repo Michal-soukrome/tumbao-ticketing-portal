@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
 import {
+  clearSeatChangeContinuation,
   clearActiveOrder,
   getActiveOrderCredentials,
+  getSeatChangeContinuation,
   rememberOrder,
 } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
@@ -195,8 +197,13 @@ export function EventPage() {
 
   const reserve = useMutation({
     mutationFn: () =>
-      service.reserveSeats(seatMap.data!.event.id, [...selected]),
+      service.reserveSeats(
+        seatMap.data!.event.id,
+        [...selected],
+        getSeatChangeContinuation() ?? undefined,
+      ),
     onSuccess: async (reservation) => {
+      clearSeatChangeContinuation();
       rememberOrder({
         orderId: reservation.orderId,
         accessToken: reservation.accessToken,
@@ -207,8 +214,11 @@ export function EventPage() {
         params: { orderId: reservation.orderId },
       });
     },
-    onError: () =>
-      void queryClient.invalidateQueries({ queryKey: ["seat-availability"] }),
+    onError: (error) => {
+      if (error instanceof AppError && error.code === "HOLD_WINDOW_EXPIRED")
+        clearSeatChangeContinuation();
+      void queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
+    },
   });
 
   const changeSeats = useChangeSeats();
@@ -283,6 +293,20 @@ export function EventPage() {
     } else if (!availabilityUnavailable) {
       reserve.mutate();
     }
+  };
+
+  const pluralizeSeats = (count: number) => {
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+
+    const word =
+      count === 1
+        ? "místo"
+        : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+          ? "místa"
+          : "míst";
+
+    return `${count} ${word}`;
   };
 
   return (
@@ -380,8 +404,8 @@ export function EventPage() {
             {activeCredentials && activeOrder.isPending
               ? "Obnovuje se vaše držení..."
               : cartSeats.length
-                ? `${cartSeats.length} ${heldOrder ? "držené " : ""}míst${cartSeats.length === 1 ? "o" : "a"}`
-                : "Žádná místa vybrána"}
+                ? `${heldOrder ? "Držená " : ""}${pluralizeSeats(cartSeats.length)}`
+                : "Žádná místa nejsou vybrána"}
           </h2>
           {cartSeats.length ? (
             <ul className="mt-4 flex flex-col gap-2 text-sm">

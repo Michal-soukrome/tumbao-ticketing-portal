@@ -42,7 +42,7 @@ describeDatabase('reserve_seats database concurrency', () => {
 
   it('never creates a partial allocation for overlapping requests', async () => {
     const reserve = async (ids: [string, string], session: string): Promise<ReservationRow[]> =>
-      await sql!<ReservationRow[]>`select public.reserve_seats(${eventId}::uuid, array[${ids[0]}::uuid, ${ids[1]}::uuid], ${session}, ${`access-${session}`}) as result`
+      await sql!<ReservationRow[]>`select public.reserve_seats(${eventId}::uuid, array[${ids[0]}::uuid, ${ids[1]}::uuid], ${session}, ${`access-${session}`}, null, null) as result`
     const first = reserve([seatIds[1]!, seatIds[2]!], 'overlap-a')
     const second = reserve([seatIds[2]!, seatIds[3]!], 'overlap-b')
     const results = await Promise.allSettled([first, second])
@@ -53,9 +53,24 @@ describeDatabase('reserve_seats database concurrency', () => {
     expect(allocationCount[0]!.count).toBe(2)
   })
 
+  it('keeps the original expiry when a cancelled reservation changes seats', async () => {
+    const availableSeats = await sql!<{ id: string }[]>`select id from public.seats s where s.is_active and not exists (select 1 from public.seat_allocations a where a.seat_id = s.id) order by id limit 2`
+    const session = `seat-change-${Date.now()}-${Math.random()}`
+    const accessHash = `access-${session}`
+    const first = await sql!<{ result: { order_id: string; expires_at: string } }[]>`select public.reserve_seats(${eventId}::uuid, array[${availableSeats[0]!.id}::uuid], ${session}, ${accessHash}, null, null) as result`
+    const previous = first[0]!.result
+    createdOrders.push(previous.order_id)
+    await sql!`update public.orders set status = 'CANCELLED' where id = ${previous.order_id}::uuid`
+    await sql!`delete from public.seat_allocations where order_id = ${previous.order_id}::uuid`
+
+    const changed = await sql!<{ result: { order_id: string; expires_at: string } }[]>`select public.reserve_seats(${eventId}::uuid, array[${availableSeats[1]!.id}::uuid], ${session}, ${`next-${accessHash}`}, ${previous.order_id}::uuid, ${accessHash}) as result`
+    createdOrders.push(changed[0]!.result.order_id)
+    expect(changed[0]!.result.expires_at).toBe(previous.expires_at)
+  })
+
   it('reports held seats and excludes expired holds from availability', async () => {
     const seatId = seatIds[4]!
-    const rows = await sql!<ReservationRow[]>`select public.reserve_seats(${eventId}::uuid, array[${seatId}::uuid], 'availability-session', 'availability-access') as result`
+    const rows = await sql!<ReservationRow[]>`select public.reserve_seats(${eventId}::uuid, array[${seatId}::uuid], 'availability-session', 'availability-access', null, null) as result`
     createdOrders.push(rows[0]!.result.order_id)
     type Availability = { unavailable: Array<{ id: string; status: string }> }
     const read = async () => (await sql!<{ result: Availability }[]>`select public.get_public_seat_availability(${eventId}::uuid) as result`)[0]!.result

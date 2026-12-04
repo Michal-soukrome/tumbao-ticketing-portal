@@ -165,6 +165,17 @@ export const ticketStatusLabel = (status: TicketStatus) => {
   }
 };
 
+export const ticketStatusStyle = (status: TicketStatus) => {
+  switch (status) {
+    case "VALID":
+      return "text-blue-600";
+    case "CHECKED_IN":
+      return "text-green-600";
+    case "VOID":
+      return "text-red-600";
+  }
+};
+
 export const seatLabel = (
   seat: Pick<SeatDto, "section" | "rowLabel" | "seatNumber">,
 ) =>

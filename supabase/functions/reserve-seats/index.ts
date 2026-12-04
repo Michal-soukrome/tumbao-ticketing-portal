@@ -13,7 +13,13 @@ const requestSchema = z.object({
       (ids) => new Set(ids).size === ids.length,
       "ID sedadel musí být unikátní.",
     ),
-});
+  previous_order_id: z.uuid().nullable().optional(),
+  previous_access_token: z.string().min(1).nullable().optional(),
+}).refine(
+  ({ previous_order_id, previous_access_token }) =>
+    Boolean(previous_order_id) === Boolean(previous_access_token),
+  "Předchozí objednávka a přístupový token musí být zadány společně.",
+);
 
 Deno.serve(async (request) => {
   const optionsResponse = preflight(request);
@@ -39,6 +45,10 @@ Deno.serve(async (request) => {
       p_seat_ids: parsed.data.seat_ids,
       p_session_id_hash: await sha256(sessionToken),
       p_access_token_hash: await sha256(accessToken),
+      p_previous_order_id: parsed.data.previous_order_id ?? null,
+      p_previous_access_token_hash: parsed.data.previous_access_token
+        ? await sha256(parsed.data.previous_access_token)
+        : null,
     });
 
     if (error) {
@@ -55,6 +65,24 @@ Deno.serve(async (request) => {
         return apiError(
           "EVENT_NOT_ON_SALE",
           "Prodej vstupenek není otevřen.",
+          409,
+        );
+      if (error.message.includes("HOLD_WINDOW_EXPIRED"))
+        return apiError(
+          "HOLD_WINDOW_EXPIRED",
+          "Časový limit původní rezervace vypršel. Pro pokračování vytvořte novou rezervaci.",
+          409,
+        );
+      if (error.message.includes("ORDER_NOT_FOUND"))
+        return apiError(
+          "ORDER_NOT_FOUND",
+          "Původní rezervaci se nepodařilo ověřit.",
+          404,
+        );
+      if (error.message.includes("ORDER_NOT_CANCELLABLE"))
+        return apiError(
+          "ORDER_NOT_CANCELLABLE",
+          "Původní rezervace musí být před změnou sedadel zrušena.",
           409,
         );
       if (

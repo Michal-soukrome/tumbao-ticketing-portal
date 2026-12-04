@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { clearActiveOrder } from "./order-session";
+import { clearActiveOrder, rememberSeatChange } from "./order-session";
 import { useRuntime } from "./runtime-context";
 import type { OrderCredentials } from "../services/ticketing-service";
 
@@ -10,6 +10,7 @@ export function useChangeSeats() {
   const mutation = useMutation({
     mutationFn: (credentials: OrderCredentials) => service.cancelOrder(credentials),
     onSuccess: async (_result, credentials) => {
+      rememberSeatChange(credentials);
       clearActiveOrder(credentials.orderId);
       await queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
       queryClient.removeQueries({ queryKey: ["active-order", credentials.orderId] });

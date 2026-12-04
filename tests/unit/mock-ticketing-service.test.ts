@@ -80,6 +80,37 @@ describe("MockTicketingService", () => {
     ).toBe(true);
   });
 
+  it("keeps the original hold deadline when changing seats", async () => {
+    const map = await service.getSeatMap();
+    const seatIds = map.seats
+      .filter((seat) => seat.status === "AVAILABLE")
+      .slice(0, 3)
+      .map((seat) => seat.id);
+    const first = await service.reserveSeats(eventId, [seatIds[0]!]);
+    const previousCredentials = {
+      orderId: first.orderId,
+      accessToken: first.accessToken,
+    };
+    await service.cancelOrder(previousCredentials);
+
+    now += 5 * 60 * 1000;
+    const changed = await service.reserveSeats(
+      eventId,
+      [seatIds[1]!],
+      previousCredentials,
+    );
+    expect(changed.expiresAt).toBe(first.expiresAt);
+
+    now = Date.parse(first.expiresAt) + 1;
+    await expect(
+      service.reserveSeats(eventId, [seatIds[2]!], previousCredentials),
+    ).rejects.toMatchObject({ code: "HOLD_WINDOW_EXPIRED" });
+    const newReservation = await service.reserveSeats(eventId, [seatIds[2]!]);
+    expect(newReservation.expiresAt).toBe(
+      new Date(now + 10 * 60 * 1000).toISOString(),
+    );
+  });
+
   it("reports current unavailable seats without exposing order credentials", async () => {
     const map = await service.getSeatMap();
     const seat = map.seats.find((candidate) => candidate.status === "AVAILABLE");

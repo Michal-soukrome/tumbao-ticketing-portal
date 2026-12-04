@@ -14,6 +14,7 @@ import {
   orderStatusLabel,
   seatLabel,
   ticketStatusLabel,
+  ticketStatusStyle,
 } from "../domain/models";
 
 const toneFor = (status: string) =>
@@ -166,7 +167,9 @@ export function AdminPage() {
                             <strong className="block font-mono">
                               {ticket.ticketCode}
                             </strong>
-                            <span className="block text-xs">
+                            <span
+                              className={`block text-xs ${ticketStatusStyle(ticket.status)}`}
+                            >
                               {seatLabel(ticket.seat)} ·{" "}
                               {ticketStatusLabel(ticket.status)}
                             </span>

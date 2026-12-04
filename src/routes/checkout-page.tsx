@@ -227,7 +227,12 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
           </p>
           <div>
             <h2 className="mt-1 text-xl font-semibold text-slate-900">
-              {order.data.seats.length} vstupenky
+              {order.data.seats.length}{" "}
+              {order.data.seats.length === 1
+                ? "vstupenka"
+                : order.data.seats.length >= 2 && order.data.seats.length <= 4
+                  ? "vstupenky"
+                  : "vstupenek"}
             </h2>
             <button
               className="mt-2 rounded-full bg-gray-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-gray-600 disabled:opacity-50"

@@ -1,4 +1,5 @@
 import { Link, Outlet } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import {
   ScanLine,
   Menu,
@@ -10,7 +11,14 @@ import {
   Phone,
   ArrowUp,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  ACTIVE_ORDER_CHANGED_EVENT,
+  clearActiveOrder,
+  getActiveOrderCredentials,
+} from "../app/order-session";
+import { useRuntime } from "../app/runtime-context";
+import { HoldCountdown } from "../components/hold-countdown";
 import { TestModeBanner } from "../components/test-mode-banner";
 
 const navLinkClass =
@@ -43,6 +51,39 @@ const socialLinks = [
 
 export function RootLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeCredentials, setActiveCredentials] = useState(
+    getActiveOrderCredentials,
+  );
+  const { service } = useRuntime();
+  const activeOrder = useQuery({
+    queryKey: ["active-order", activeCredentials?.orderId],
+    queryFn: () => service.getOrder(activeCredentials!),
+    enabled: Boolean(activeCredentials),
+    retry: false,
+  });
+
+  useEffect(() => {
+    const refreshActiveOrder = () =>
+      setActiveCredentials(getActiveOrderCredentials());
+    window.addEventListener(ACTIVE_ORDER_CHANGED_EVENT, refreshActiveOrder);
+    return () =>
+      window.removeEventListener(ACTIVE_ORDER_CHANGED_EVENT, refreshActiveOrder);
+  }, []);
+
+  useEffect(() => {
+    if (!activeCredentials || activeOrder.isPending) return;
+    if (activeOrder.isError || activeOrder.data?.status !== "PENDING") {
+      clearActiveOrder(activeCredentials.orderId);
+      setActiveCredentials(null);
+    }
+  }, [
+    activeCredentials,
+    activeOrder.data?.status,
+    activeOrder.isError,
+    activeOrder.isPending,
+  ]);
+  const heldOrder =
+    activeOrder.data?.status === "PENDING" ? activeOrder.data : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -95,8 +136,10 @@ export function RootLayout() {
       </div>
 
       {/* Main header */}
-      <header className="relative z-20 border-b border-slate-100 bg-white">
-        <div className="mx-auto flex items-center justify-between px-6 py-5">
+      <header
+        className={`${heldOrder ? "sticky top-0" : "relative"} z-20 border-b border-slate-100 bg-white`}
+      >
+        <div className="mx-auto flex flex-wrap items-center justify-between gap-3 px-6 py-5">
           <Link
             to="/"
             className="text-lg font-bold tracking-tight text-slate-900 transition-colors hover:text-[#D61A5E]"
@@ -143,6 +186,19 @@ export function RootLayout() {
               Ověření vstupu
             </Link>
           </nav>
+
+          {heldOrder ? (
+            <div
+              role="timer"
+              aria-label="Čas do uvolnění rezervace"
+              className="order-last flex w-full items-center justify-center rounded-full bg-amber-50 px-4 py-2 text-sm text-amber-900 lg:order-none lg:w-auto"
+            >
+              <HoldCountdown
+                expiresAt={heldOrder.expiresAt}
+                onExpired={() => void activeOrder.refetch()}
+              />
+            </div>
+          ) : null}
 
           {/* Mobile hamburger */}
           <button

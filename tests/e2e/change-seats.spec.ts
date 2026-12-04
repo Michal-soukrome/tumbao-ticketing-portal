@@ -9,6 +9,18 @@ async function reserveSeat(page: Page) {
   await expect(page.getByRole("heading", { name: "Vaše údaje" })).toBeVisible();
 }
 
+test("the active reservation countdown stays visible in the header across pages", async ({ page }) => {
+  await reserveSeat(page);
+  const timer = page.getByRole("timer", { name: "Čas do uvolnění rezervace" });
+  await expect(timer).toBeVisible();
+  await expect(timer).toContainText("Zbývá");
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(async () => (await timer.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+
+  await page.goto("/");
+  await expect(timer).toBeVisible();
+});
+
 test("changing seats at checkout releases the reservation and returns to the map", async ({ page }) => {
   await reserveSeat(page);
   const orderId = new URL(page.url()).pathname.split("/").pop();
@@ -26,6 +38,41 @@ test("changing seats at checkout releases the reservation and returns to the map
   }, orderId)).toBe("CANCELLED");
   await page.reload();
   await expect(page.locator(`[data-seat-id="${seatId}"]`)).toHaveAttribute("aria-pressed", "false");
+});
+
+test("changing seats at checkout preserves the original hold deadline", async ({ page }) => {
+  await reserveSeat(page);
+  const firstOrderId = new URL(page.url()).pathname.split("/").pop();
+  const firstExpiry = await page.evaluate((id) => {
+    const state = JSON.parse(localStorage.getItem("tumbao:test-data:v6")!);
+    return state.orders.find((order: { id: string }) => order.id === id)?.expiresAt;
+  }, firstOrderId);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Změnit nebo zrušit výběr sedadel" }).click();
+  await expect(page).toHaveURL("/");
+
+  const oldSeat = page.locator(`[data-seat-id="${seatId}"]`);
+  await oldSeat.click();
+  const newSeat = page
+    .locator(`[data-seat-id]:not([data-seat-id="${seatId}"])[aria-disabled="false"]`)
+    .first();
+  await newSeat.click();
+  const newSeatId = await newSeat.getAttribute("data-seat-id");
+  await page.getByRole("button", { name: "Rezervovat a pokračovat" }).click();
+  await expect(page.getByRole("heading", { name: "Vaše údaje" })).toBeVisible();
+
+  const secondOrderId = new URL(page.url()).pathname.split("/").pop();
+  const secondExpiry = await page.evaluate((id) => {
+    const state = JSON.parse(localStorage.getItem("tumbao:test-data:v6")!);
+    return state.orders.find((order: { id: string }) => order.id === id)?.expiresAt;
+  }, secondOrderId);
+  const secondSeatIds = await page.evaluate((id) => {
+    const state = JSON.parse(localStorage.getItem("tumbao:test-data:v6")!);
+    return state.orders.find((order: { id: string }) => order.id === id)?.seatIds;
+  }, secondOrderId);
+  expect(secondExpiry).toBe(firstExpiry);
+  expect(secondSeatIds).toEqual([newSeatId]);
 });
 
 test("changing seats on the map retains the released selection", async ({ page }) => {

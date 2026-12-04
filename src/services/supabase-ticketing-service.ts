@@ -47,8 +47,17 @@ class SupabaseTicketingService implements TicketingService {
     this.invoke("get-seat-map");
   getSeatAvailability: TicketingService["getSeatAvailability"] = (eventId) =>
     this.invoke("get-seat-availability", { event_id: eventId });
-  reserveSeats: TicketingService["reserveSeats"] = (eventId, seatIds) =>
-    this.invoke("reserve-seats", { event_id: eventId, seat_ids: seatIds });
+  reserveSeats: TicketingService["reserveSeats"] = (
+    eventId,
+    seatIds,
+    continuation,
+  ) =>
+    this.invoke("reserve-seats", {
+      event_id: eventId,
+      seat_ids: seatIds,
+      previous_order_id: continuation?.orderId ?? null,
+      previous_access_token: continuation?.accessToken ?? null,
+    });
   updateCustomer: TicketingService["updateCustomer"] = (
     credentials,
     customer,

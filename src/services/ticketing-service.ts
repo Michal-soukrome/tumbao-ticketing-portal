@@ -17,7 +17,11 @@ export interface OrderCredentials {
 export interface TicketingService {
   getSeatMap(): Promise<SeatMapDto>;
   getSeatAvailability(eventId: string): Promise<SeatAvailabilityDto>;
-  reserveSeats(eventId: string, seatIds: string[]): Promise<ReservationDto>;
+  reserveSeats(
+    eventId: string,
+    seatIds: string[],
+    continuation?: OrderCredentials,
+  ): Promise<ReservationDto>;
   updateCustomer(
     credentials: OrderCredentials,
     customer: CustomerDetails,
