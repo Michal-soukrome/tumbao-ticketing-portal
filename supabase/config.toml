@@ -37,3 +37,6 @@ verify_jwt = false
 
 [functions.update-order-customer]
 verify_jwt = false
+
+[functions.create-payment]
+verify_jwt = false

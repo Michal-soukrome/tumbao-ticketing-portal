@@ -8,6 +8,19 @@ import { Button } from "./ui";
 // I'm assuming it forwards `className` onto its root element.
 
 export function TestModeBanner() {
+  return (
+    <>
+      {import.meta.env.VITE_DEMO_PAYMENT === "true" && (
+        <aside className="bg-rose-100 px-6 py-2 text-sm font-medium text-rose-900">
+          Demo platba: objednávky se neplatí a nejde o skutečný nákup.
+        </aside>
+      )}
+      <TestModeBannerContent />
+    </>
+  );
+}
+
+function TestModeBannerContent() {
   const { testMode, testControls } = useRuntime();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
