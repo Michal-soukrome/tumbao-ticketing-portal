@@ -28,3 +28,12 @@ verify_jwt = false
 
 [functions.reserve-seats]
 verify_jwt = false
+
+[functions.cancel-order]
+verify_jwt = false
+
+[functions.get-order-status]
+verify_jwt = false
+
+[functions.update-order-customer]
+verify_jwt = false
