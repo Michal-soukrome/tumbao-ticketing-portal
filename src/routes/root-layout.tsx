@@ -1,32 +1,113 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { ScanLine } from "lucide-react";
-import { TestModeBanner } from "../components/test-mode-banner";
-import { Menu, X } from "lucide-react";
+import {
+  ScanLine,
+  Menu,
+  X,
+  Youtube,
+  Facebook,
+  Instagram,
+  ShoppingBasket,
+  Phone,
+  ArrowUp,
+} from "lucide-react";
 import { useState } from "react";
+import { TestModeBanner } from "../components/test-mode-banner";
 
 const navLinkClass =
-  "flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-900";
-const navLinkActiveClass = "text-rose-600 hover:text-rose-600";
+  "flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-[#D61A5E]";
+
+const navLinkActiveClass = "text-[#D61A5E] hover:text-[#D61A5E]";
+
+const socialLinks = [
+  {
+    label: "YouTube",
+    href: "https://www.youtube.com/@petrakellerova2639",
+    Icon: Youtube,
+  },
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/tumbaotanecniskola/",
+    Icon: Facebook,
+  },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/tumbao_tanecni_skola/",
+    Icon: Instagram,
+  },
+  {
+    label: "TikTok",
+    href: "https://www.tiktok.com/@tumbao_ts",
+    Icon: null,
+  },
+];
 
 export function RootLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <>
+    <div className="flex min-h-screen flex-col bg-white">
       <TestModeBanner />
-      <header className="relative border-b border-slate-200 bg-white">
-        <div className="flex items-center justify-between px-6 py-4">
+
+      {/* Top gradient bar */}
+      <div className="bg-gradient-to-r from-[#931343] to-[#D61A5E] text-white">
+        <div className="flex flex-col items-center justify-between gap-3 px-6 py-3 sm:flex-row">
+          {/* Social icons */}
+          <div className="flex items-center gap-4">
+            {socialLinks.map(({ label, href, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                className="transition-opacity hover:opacity-70"
+              >
+                {Icon ? (
+                  <Icon size={18} />
+                ) : (
+                  <span className="text-sm font-bold">TikTok</span>
+                )}
+              </a>
+            ))}
+          </div>
+
+          {/* Quick links */}
+          <div className="flex items-center gap-3">
+            <a
+              href="https://tumbao.cz/e-shop/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-[#931343] px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-[#931343]"
+            >
+              <ShoppingBasket size={14} />
+              E-SHOP
+            </a>
+
+            <a
+              href="tel:+420603555461"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-[#931343] px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-[#931343]"
+            >
+              <Phone size={14} />
+              +420 603 555 461
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Main header */}
+      <header className="relative z-20 border-b border-slate-100 bg-white">
+        <div className="mx-auto flex items-center justify-between px-6 py-5">
           <Link
             to="/"
-            className="flex items-center gap-2 text-lg font-bold text-slate-900"
+            className="text-lg font-bold tracking-tight text-slate-900 transition-colors hover:text-[#D61A5E]"
           >
-            <span>Galavečer Tumbao 2027</span>
+            Galavečer Tumbao 2027
           </Link>
 
           {/* Desktop navigation */}
           <nav
-            aria-label="Main navigation"
-            className="hidden items-center gap-6 lg:flex"
+            aria-label="Hlavní navigace"
+            className="hidden items-center gap-8 lg:flex"
           >
             <Link
               to="/"
@@ -50,9 +131,9 @@ export function RootLayout() {
 
             <Link
               to="/admin/scan"
-              className={`${navLinkClass} flex items-center gap-1.5`}
+              className={navLinkClass}
               activeProps={{
-                className: `${navLinkClass} ${navLinkActiveClass} flex items-center gap-1.5`,
+                className: `${navLinkClass} ${navLinkActiveClass}`,
               }}
             >
               <ScanLine size={17} />
@@ -66,19 +147,19 @@ export function RootLayout() {
             aria-label={menuOpen ? "Zavřít menu" : "Otevřít menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 lg:hidden"
+            className="rounded-sm p-2 text-slate-700 transition hover:bg-slate-100 lg:hidden"
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
 
-        {/* Mobile menu */}
+        {/* Mobile navigation */}
         {menuOpen && (
           <nav
-            aria-label="Mobile navigation"
-            className="border-t border-slate-200 px-6 py-3 lg:hidden"
+            aria-label="Mobilní navigace"
+            className="border-t border-slate-100 px-6 py-5 lg:hidden"
           >
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-5">
               <Link
                 to="/"
                 onClick={() => setMenuOpen(false)}
@@ -104,9 +185,9 @@ export function RootLayout() {
               <Link
                 to="/admin/scan"
                 onClick={() => setMenuOpen(false)}
-                className={`${navLinkClass} flex items-center gap-1.5`}
+                className={navLinkClass}
                 activeProps={{
-                  className: `${navLinkClass} ${navLinkActiveClass} flex items-center gap-1.5`,
+                  className: `${navLinkClass} ${navLinkActiveClass}`,
                 }}
               >
                 <ScanLine size={17} />
@@ -116,14 +197,92 @@ export function RootLayout() {
           </nav>
         )}
       </header>
-      <main>
+
+      {/* Page content */}
+      <main className="flex-1">
         <Outlet />
       </main>
-      <footer className="border-t border-slate-200 px-6 py-6 text-sm text-slate-600">
-        <Link to="/privacy" className="text-rose-700 underline">
-          Ochrana osobních údajů
-        </Link>
+
+      {/* Footer */}
+      <footer className="bg-[#D61A5E] pt-6 text-white">
+        {/* Main footer */}
+        <div className="grid grid-cols-1 gap-10 px-6 py-10 md:grid-cols-2 md:gap-16">
+          {/* Social networks */}
+          <div>
+            <h2 className="mb-5 text-lg font-semibold text-white">
+              Sociální sítě
+            </h2>
+
+            <ul className="flex flex-wrap gap-x-6 gap-y-4">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <li key={label}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-sm text-white/90 underline-offset-4 transition-opacity hover:text-white hover:underline"
+                  >
+                    {Icon ? (
+                      <Icon size={17} />
+                    ) : (
+                      <span className="text-xs font-bold">TikTok</span>
+                    )}
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Organization information */}
+          <div>
+            <h2 className="mb-5 text-lg font-semibold text-white">
+              TUMBAO, z.s.
+            </h2>
+
+            <div className="space-y-4 text-sm leading-6 text-white/90">
+              <p>
+                Župní 8
+                <br />
+                Tetín 266 01
+                <br />
+                IČO: 06408079
+              </p>
+
+              <p>
+                Bankovní spojení:
+                <br />
+                224160185/0600 (MONETA Money Bank)
+              </p>
+
+              <div className="flex flex-wrap gap-x-2 gap-y-1">
+                <Link
+                  to="/privacy"
+                  className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                >
+                  Zásady ochrany osobních údajů
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom footer */}
+        <div className="bg-[#931343]">
+          <div className="flex flex-col items-center justify-between gap-4 px-6 py-6 text-sm text-white/90 md:flex-row">
+            <span>© 2012 - 2026 TUMBAO, z.s.</span>
+
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-[#D61A5E] px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-[#931343]"
+            >
+              <ArrowUp size={16} />
+              Nahoru
+            </button>
+          </div>
+        </div>
       </footer>
-    </>
+    </div>
   );
 }

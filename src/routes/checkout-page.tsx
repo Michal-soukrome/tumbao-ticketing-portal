@@ -198,7 +198,11 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
             ) : null}
             <p className="text-sm text-slate-600">
               Informace o zpracování vašich údajů najdete v{" "}
-              <Link to="/privacy" className="text-rose-700 underline">
+              <Link
+                to="/privacy"
+                className="text-rose-700 underline"
+                target="_blank"
+              >
                 ochraně osobních údajů
               </Link>
               .
@@ -231,10 +235,15 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
               disabled={changeSeats.isPending || submit.isPending}
               onClick={() =>
                 changeSeats.confirmChange(credentials, {
-                  onSuccess: () => navigate({
-                    to: "/",
-                    state: { releasedSeatIds: order.data.seats.map((seat) => seat.id) },
-                  }),
+                  onSuccess: () =>
+                    navigate({
+                      to: "/",
+                      state: {
+                        releasedSeatIds: order.data.seats.map(
+                          (seat) => seat.id,
+                        ),
+                      },
+                    }),
                 })
               }
             >
