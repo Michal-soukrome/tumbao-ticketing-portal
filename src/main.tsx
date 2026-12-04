@@ -10,15 +10,17 @@ import './styles.css'
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element is missing.')
 
-const runtime = await createServiceRuntime()
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, retry: 1 } } })
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RuntimeProvider runtime={runtime}>
-        <RouterProvider router={router} />
-      </RuntimeProvider>
-    </QueryClientProvider>
-  </StrictMode>,
-)
+// No top-level await: the lazily loaded runtime chunk imports shared code from this entry chunk, which would deadlock.
+void createServiceRuntime().then((runtime) => {
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RuntimeProvider runtime={runtime}>
+          <RouterProvider router={router} />
+        </RuntimeProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  )
+})
