@@ -4,5 +4,5 @@
 insert into public.admin_users (id, full_name, role)
 select id, 'Admin', 'ADMIN'
   from auth.users
- where email = 'jirak5@seznam.cz'
+ where email = 'admin@example.cz'
 on conflict (id) do update set role = excluded.role, is_active = true;
