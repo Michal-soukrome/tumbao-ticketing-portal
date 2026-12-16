@@ -60,3 +60,6 @@ verify_jwt = false
 # Authenticated by the Stripe-Signature header (HMAC over the raw body), not a Supabase JWT.
 [functions.stripe-webhook]
 verify_jwt = false
+
+[functions.prelaunch-access]
+verify_jwt = false

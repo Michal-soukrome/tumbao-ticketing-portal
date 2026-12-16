@@ -146,6 +146,8 @@ production-critical: never reset, reseed or truncate it.
       changing existing ticket credentials, and a secure web-ticket link.
 - [ ] Verify accounting exports include the agreed order reference or variable symbol.
 
+- [ ] Temporary pre-launch access gate (PRELAUNCH_PASSWORD, function prelaunch-access; see [PRELAUNCH_GATE.md](./PRELAUNCH_GATE.md)): built and unit-tested locally; deploy with G3/G4, verify in G6, and **unset the secret when sales open**.
+
 ### A3. Tickets as credentials
 
 - [x] Tickets issued by `finalize_payment()` get a CSPRNG QR token (256 bits) and

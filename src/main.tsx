@@ -5,6 +5,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { createServiceRuntime } from './config/runtime'
 import { RuntimeProvider } from './app/runtime-context'
 import { router } from './app/router'
+import { PrelaunchGate } from './components/prelaunch-gate'
 import './styles.css'
 
 const root = document.getElementById('root')
@@ -18,7 +19,9 @@ void createServiceRuntime().then((runtime) => {
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <RuntimeProvider runtime={runtime}>
-          <RouterProvider router={router} />
+          <PrelaunchGate skip={runtime.testMode}>
+            <RouterProvider router={router} />
+          </PrelaunchGate>
         </RuntimeProvider>
       </QueryClientProvider>
     </StrictMode>,

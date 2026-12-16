@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AppError, type AppErrorShape } from "../domain/models";
+import { clearPrelaunchToken, getPrelaunchToken } from "../app/prelaunch";
 import type { ServiceRuntime, TicketingService } from "./ticketing-service";
 
 function requiredEnv(name: "VITE_SUPABASE_URL" | "VITE_SUPABASE_ANON_KEY") {
@@ -25,7 +26,10 @@ class SupabaseTicketingService implements TicketingService {
   ): Promise<T> {
     const { data, error } = await this.client.functions.invoke(functionName, {
       body,
-      headers: { "x-session-token": this.anonymousSessionToken },
+      headers: {
+        "x-session-token": this.anonymousSessionToken,
+        ...(getPrelaunchToken() ? { "x-prelaunch-token": getPrelaunchToken()! } : {}),
+      },
     });
     if (error) {
       let apiError: AppErrorShape | undefined;
@@ -33,6 +37,11 @@ class SupabaseTicketingService implements TicketingService {
         apiError = (await error.context?.json()) as AppErrorShape;
       } catch {
         // Supabase can return a transport error without a JSON response.
+      }
+      if (apiError?.code === "PRELAUNCH_REQUIRED") {
+        // Token expired or the gate was switched on: back to the password screen.
+        clearPrelaunchToken();
+        window.location.reload();
       }
       throw new AppError(
         apiError?.code ?? "REQUEST_FAILED",

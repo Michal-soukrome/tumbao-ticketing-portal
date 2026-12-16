@@ -20,8 +20,8 @@ Everything local is done and committed on branch `codex`; nothing was ever writt
 | G2a | `migration repair 20261204195600` (section 3.3) | Prepared, needs "approved G2a" |
 | G2 | Apply the 4 new migrations | Not approved |
 | Legacy cleanup | `supabase/ops/cleanup-legacy-demo-orders.sql` (8 owner-confirmed demo orders, section 3.4) | Prepared as dry run, needs verified G1 + explicit approval |
-| G3 | Secrets | Not approved |
-| G4 | Deploy all functions from the repo (also resolves "deployed code unknown") | Not approved |
+| G3 | Secrets (incl. optional PRELAUNCH_PASSWORD, see [PRELAUNCH_GATE.md](./PRELAUNCH_GATE.md)) | Not approved |
+| G4 | Deploy all functions from the repo, incl. new prelaunch-access (also resolves "deployed code unknown") | Not approved |
 | G5 | pg_net + Vault + cron for outbox worker and Stripe reaper | Not approved |
 | G6 | End-to-end sandbox purchase with a real e-mail | Not approved |
 

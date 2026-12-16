@@ -1,6 +1,7 @@
 import { z } from "npm:zod@4";
 import { preflight } from "../_shared/cors.ts";
 import { apiError, json, methodNotAllowed } from "../_shared/http.ts";
+import { requirePrelaunchAccess } from "../_shared/prelaunch.ts";
 import { loadOrder } from "../_shared/orders.ts";
 import { startStripePayment } from "../_shared/stripe-payments.ts";
 import { stripeConfigured, stripeDeps } from "../_shared/stripe-runtime.ts";
@@ -30,6 +31,8 @@ Deno.serve(async (request) => {
   const optionsResponse = preflight(request);
   if (optionsResponse) return optionsResponse;
   if (request.method !== "POST") return methodNotAllowed();
+  const prelaunchDenied = await requirePrelaunchAccess(request);
+  if (prelaunchDenied) return prelaunchDenied;
 
   const demo = Deno.env.get("DEMO_FAKE_PAYMENT") === "true";
   const stripe = stripeConfigured();
