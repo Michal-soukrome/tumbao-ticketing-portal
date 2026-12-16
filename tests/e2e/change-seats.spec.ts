@@ -75,6 +75,42 @@ test("changing seats at checkout preserves the original hold deadline", async ({
   expect(secondSeatIds).toEqual([newSeatId]);
 });
 
+const expiryOf = (page: Page, orderId: string | undefined) =>
+  page.evaluate((id) => {
+    const state = JSON.parse(localStorage.getItem("tumbao:test-data:v6")!);
+    return state.orders.find((order: { id: string }) => order.id === id)?.expiresAt as string;
+  }, orderId);
+
+test("explicitly cancelling the whole order starts a fresh hold for the next reservation", async ({ page }) => {
+  await reserveSeat(page);
+  const firstOrderId = new URL(page.url()).pathname.split("/").pop();
+  const firstExpiry = await expiryOf(page, firstOrderId);
+
+  await page.getByTestId("cancel-order").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
+  await expect(page).toHaveURL("/");
+  expect(await page.evaluate(() => sessionStorage.getItem("tumbao:seat-change-order"))).toBeNull();
+
+  await page.waitForTimeout(1200); // timestamps have second resolution in the stored order
+  await reserveSeat(page);
+  const secondOrderId = new URL(page.url()).pathname.split("/").pop();
+  expect(secondOrderId).not.toBe(firstOrderId);
+  expect(Date.parse(await expiryOf(page, secondOrderId))).toBeGreaterThan(Date.parse(firstExpiry));
+});
+
+test("returning from the payment page keeps the order and its original deadline", async ({ page }) => {
+  await reserveSeat(page);
+  const orderId = new URL(page.url()).pathname.split("/").pop();
+  const expiry = await expiryOf(page, orderId);
+
+  await page.waitForTimeout(1200);
+  await page.goto(`/checkout/${orderId}?payment=incomplete`); // what the provider's Back link opens
+  await expect(page.getByText("Platba nebyla dokončena.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vaše údaje" })).toBeVisible();
+  expect(new URL(page.url()).pathname.split("/").pop()).toBe(orderId);
+  expect(await expiryOf(page, orderId)).toBe(expiry);
+});
+
 test("changing seats on the map retains the released selection", async ({ page }) => {
   await reserveSeat(page);
   await page.goto("/");

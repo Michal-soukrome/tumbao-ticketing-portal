@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { AppError } from "../domain/models";
-import { clearActiveOrder, rememberSeatChange, setFlashNotice } from "./order-session";
+import { clearActiveOrder, clearSeatChangeContinuation, rememberSeatChange, setFlashNotice } from "./order-session";
 import { useRuntime } from "./runtime-context";
 import type { OrderCredentials } from "../services/ticketing-service";
 
@@ -29,7 +29,6 @@ export function useChangeSeats() {
   const mutation = useMutation({
     mutationFn: (credentials: OrderCredentials) => service.cancelOrder(credentials),
     onSuccess: async (_result, credentials) => {
-      rememberSeatChange(credentials);
       clearActiveOrder(credentials.orderId);
       await queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
       queryClient.removeQueries({ queryKey: ["active-order", credentials.orderId] });
@@ -61,7 +60,12 @@ export function useChangeSeats() {
         mutation.mutate(credentials, {
           ...options,
           onSuccess: (...args) => {
-            if (mode === "cancel") setFlashNotice("cancelled");
+            // Changing seats continues the same hold window (the server keeps the old deadline);
+            // abandoning the order starts from scratch: a later reservation gets a fresh hold.
+            if (mode === "cancel") {
+              clearSeatChangeContinuation();
+              setFlashNotice("cancelled");
+            } else rememberSeatChange(credentials);
             setPending(null);
             options?.onSuccess?.(...args);
           },
