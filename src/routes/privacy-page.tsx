@@ -88,6 +88,27 @@ export function PrivacyPage() {
           </p>
         </section>
         <section>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Analytické cookies
+          </h2>
+          <p>
+            Pokud je analytika zapnutá, používáme Google Tag Manager a Google
+            Analytics 4 k měření návštěvnosti a průchodu nákupem (například
+            zobrazení stránek, výběr sedadel, zahájení platby a dokončená
+            objednávka). Tyto nástroje se načtou až po vašem výslovném souhlasu
+            tlačítkem „Přijmout analytické cookies“. Do té doby se žádný
+            analytický skript nenačítá a nic se neodesílá. Odmítnutí nemá vliv na
+            možnost koupit vstupenky. Neodesíláme jména, e-mailové adresy,
+            telefonní čísla, přístupové odkazy k objednávkám, QR kódy ani
+            odkazy na platební relace a adresy stránek se předávají bez
+            identifikátoru objednávky a bez parametrů. Souhlas můžete kdykoli
+            změnit nebo odvolat odkazem „Nastavení analytických cookies“
+            v patičce stránky. Doba uchování údajů a případný přenos mimo
+            Evropský hospodářský prostor je třeba před spuštěním doplnit podle
+            nastavení účtu u poskytovatele.
+          </p>
+        </section>
+        <section>
           <h2 className="text-lg font-semibold text-slate-900">Vaše práva</h2>
           <p>
             Podle okolností můžete požádat o přístup k údajům, jejich opravu,

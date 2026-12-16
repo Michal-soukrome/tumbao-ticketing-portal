@@ -14,10 +14,11 @@ All of these must hold, otherwise nothing is loaded and nothing is pushed:
 3. The visitor granted consent. Default is **denied**; GTM is not even loaded before consent.
    The choice is stored in `localStorage` (`tumbao:analytics-consent`).
 
-**There is no consent banner in the application yet.** The module exposes the interface
-(`setAnalyticsConsent('granted' | 'denied')`, `getConsent()`, event `tumbao:analytics-consent-changed`). Until a banner or a
-CMP calls `setAnalyticsConsent`, analytics stays off. Decide on a CMP (or a minimal banner) before launch; also update the
-privacy page for the processing.
+The first-party banner `src/components/analytics-consent-banner.tsx` asks in Czech ("Přijmout analytické cookies" /
+"Odmítnout", equal prominence). It sits in the page flow (not a modal, not fixed), appears only when analytics is enabled
+and this is production traffic, and the footer link "Nastavení analytických cookies" reopens it to change or withdraw the
+choice. The privacy page has a matching section (draft wording; retention and non-EEA transfer details must be completed
+before launch). The interface it uses: `setAnalyticsConsent`, `getConsent`, `getConsentChoice`, `openConsentSettings`.
 
 GTM is started with Consent Mode defaults denied (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`);
 granting consent updates only `analytics_storage`. Withdrawing consent stops all events and sends `analytics_storage: denied`.

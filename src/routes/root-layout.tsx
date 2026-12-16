@@ -21,7 +21,14 @@ import {
   getFlashNotice,
   setFlashNotice,
 } from "../app/order-session";
-import { CONSENT_EVENT, trackPageView, trackReservationExpired } from "../analytics/analytics";
+import {
+  analyticsAvailable,
+  CONSENT_EVENT,
+  openConsentSettings,
+  trackPageView,
+  trackReservationExpired,
+} from "../analytics/analytics";
+import { AnalyticsConsentBanner } from "../components/analytics-consent-banner";
 import { useRuntime } from "../app/runtime-context";
 import { HoldCountdown } from "../components/hold-countdown";
 import { TestModeBanner } from "../components/test-mode-banner";
@@ -92,7 +99,7 @@ export function RootLayout() {
     }
   }, [
     activeCredentials,
-    activeOrder.data?.status,
+    activeOrder.data,
     activeOrder.isError,
     activeOrder.isPending,
   ]);
@@ -254,6 +261,7 @@ export function RootLayout() {
           </Notice>
         </div>
       ) : null}
+      <AnalyticsConsentBanner />
       <main className="flex-1">
         <Outlet />
       </main>
@@ -312,6 +320,16 @@ export function RootLayout() {
                 >
                   Zásady ochrany osobních údajů
                 </Link>
+                {analyticsAvailable() ? (
+                  <button
+                    type="button"
+                    data-testid="consent-settings-link"
+                    onClick={openConsentSettings}
+                    className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                  >
+                    Nastavení analytických cookies
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>

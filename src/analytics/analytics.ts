@@ -10,6 +10,7 @@
 export type ConsentState = "granted" | "denied";
 const CONSENT_KEY = "tumbao:analytics-consent";
 export const CONSENT_EVENT = "tumbao:analytics-consent-changed";
+export const CONSENT_SETTINGS_EVENT = "tumbao:open-consent-settings";
 const PURCHASED_KEY = "tumbao:analytics-purchased";
 const ONCE_PREFIX = "tumbao:analytics-once:";
 
@@ -245,6 +246,9 @@ export function trackPageView(pathname: string) {
   const path = normalizePath(pathname);
   if (path) track("page_view", { page_path: path });
 }
+
+/** Footer link: reopens the consent banner so the choice can be changed or withdrawn. */
+export const openConsentSettings = () => window.dispatchEvent(new Event(CONSENT_SETTINGS_EVENT));
 
 /** Test helper. */
 export function resetAnalyticsForTests() { released = false; loaded = false; }
