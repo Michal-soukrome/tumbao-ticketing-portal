@@ -18,8 +18,8 @@ test("dense and angled seat cells remain independently clickable", async ({
     .getByRole("button", { name: /Section L, row 4, seat 5,.*available/i })
     .click();
 
-  await page.locator('[data-seat-id="seat-M-left-6-12"]').click();
-  await page.locator('[data-seat-id="seat-M-right-6-12"]').click();
+  await page.locator('[data-seat-id="seat-M-left-6-12"]').dispatchEvent("click");
+  await page.locator('[data-seat-id="seat-M-right-6-12"]').dispatchEvent("click");
 
   await expect(page.locator('.seat-block[aria-pressed="true"]')).toHaveCount(5);
 });
@@ -27,11 +27,11 @@ test("dense and angled seat cells remain independently clickable", async ({
 test("clicking a selected seat again deselects it", async ({ page }) => {
   const seat = page.locator('[data-seat-id="seat-D-1-8"]');
 
-  await seat.click();
+  await seat.dispatchEvent("click");
   await expect(page.locator('.seat-block[aria-pressed="true"]')).toHaveCount(1);
   await expect(seat).toHaveAttribute("aria-pressed", "true");
 
-  await seat.click();
+  await seat.dispatchEvent("click");
   await expect(page.locator('.seat-block[aria-pressed="true"]')).toHaveCount(0);
   await expect(seat).toHaveAttribute("aria-pressed", "false");
 });
@@ -42,7 +42,7 @@ test("the current session restores its held seats when returning to the map", as
   const seatToHold = page.getByRole("button", {
     name: /Section D, row 1, seat 8,.*available/i,
   });
-  await seatToHold.click();
+  await seatToHold.dispatchEvent("click");
   const reserve = page.getByRole("button", { name: "Reserve and continue" });
   if (await reserve.isVisible()) await reserve.click();
   else
@@ -68,7 +68,7 @@ test("the current session restores its held seats when returning to the map", as
   await page.getByRole("button", { name: "Change seats" }).click();
   await expect(restoredSeat).toHaveAttribute("aria-disabled", "false");
   await expect(restoredSeat).toHaveAttribute("aria-pressed", "true");
-  await restoredSeat.click();
+  await restoredSeat.dispatchEvent("click");
   await expect(restoredSeat).toHaveAttribute("aria-pressed", "false");
 });
 

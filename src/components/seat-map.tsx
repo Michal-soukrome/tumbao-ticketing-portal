@@ -9,6 +9,26 @@ import { Minus, Plus, RotateCcw } from "lucide-react";
 import type { SeatDto } from "../domain/models";
 import { Button } from "./ui";
 
+// Phones: the 900x400 plan would render seats about 4 px wide. In compact mode the plan is drawn at 2.4x its natural size
+// (seats about 24 px, a comfortable tap target) inside a tall viewport that is panned and pinch-zoomed.
+const COMPACT_QUERY = "(max-width: 767px)";
+const COMPACT_SCALE = 2.4;
+const PLAN_WIDTH = 900 * COMPACT_SCALE;
+const PLAN_HEIGHT = 400 * COMPACT_SCALE;
+
+function useCompactLayout() {
+  const read = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(COMPACT_QUERY).matches : false);
+  const [compact, setCompact] = useState(read);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const query = window.matchMedia(COMPACT_QUERY);
+    const update = () => setCompact(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return compact;
+}
+
 interface SeatMapProps {
   seats: SeatDto[];
   selected: Set<string>;
@@ -119,33 +139,44 @@ export function SeatMap({
   selectionLocked = false,
   onToggle,
 }: SeatMapProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
+  const panRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const compact = useCompactLayout();
   const panzoomRef = useRef<PanzoomObject | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
-    if (!svgRef.current) return;
-    const svgElement = svgRef.current;
-    const instance = Panzoom(svgElement, {
-      minScale: 0.8,
-      maxScale: 3.5,
-      contain: "outside",
-      cursor: "grab",
-    });
+    const element = panRef.current;
+    const viewport = viewportRef.current;
+    if (!element || !viewport) return;
+    const { width: viewWidth, height: viewHeight } = viewport.getBoundingClientRect();
+    const instance = Panzoom(
+      element,
+      compact
+        ? {
+            // Start centred on the middle sections at a tappable size; zoom out to see the whole plan.
+            minScale: Math.min(viewWidth / PLAN_WIDTH, viewHeight / PLAN_HEIGHT),
+            maxScale: 1.6,
+            startScale: 1,
+            startX: (viewWidth - PLAN_WIDTH) / 2,
+            startY: (viewHeight - PLAN_HEIGHT) / 2,
+            cursor: "grab",
+          }
+        : { minScale: 0.8, maxScale: 3.5, contain: "outside", cursor: "grab" },
+    );
     panzoomRef.current = instance;
-    const parent = svgElement.parentElement;
     const wheel = (event: WheelEvent) => instance.zoomWithWheel(event);
-    parent?.addEventListener("wheel", wheel, { passive: false });
+    viewport.addEventListener("wheel", wheel, { passive: false });
     const changed = () => setZoom(instance.getScale());
-    svgElement.addEventListener("panzoomchange", changed);
+    element.addEventListener("panzoomchange", changed);
     return () => {
-      parent?.removeEventListener("wheel", wheel);
-      svgElement.removeEventListener("panzoomchange", changed);
+      viewport.removeEventListener("wheel", wheel);
+      element.removeEventListener("panzoomchange", changed);
       instance.destroy();
+      panzoomRef.current = null;
     };
-  }, []);
-
+  }, [compact]);
   const isTap = (event: ReactMouseEvent<SVGRectElement>) => {
     const pointerStart = pointerStartRef.current;
     pointerStartRef.current = null;
@@ -189,10 +220,18 @@ export function SeatMap({
           <RotateCcw size={18} />
         </Button>
       </div>
-      <div className="aspect-[9/4] touch-none overflow-hidden bg-[#edf3f6]">
+      <div
+        ref={viewportRef}
+        data-testid="seat-map-viewport"
+        className={`touch-none overflow-hidden bg-[#edf3f6] ${compact ? "h-[64svh] min-h-[360px] max-h-[640px]" : "aspect-[9/4]"}`}
+      >
+        <div
+          ref={panRef}
+          style={compact ? { width: PLAN_WIDTH, height: PLAN_HEIGHT } : undefined}
+          className={compact ? "" : "h-full w-full"}
+        >
         <svg
-          ref={svgRef}
-          className="block h-full w-full origin-center"
+          className="block h-full w-full"
           viewBox="0 0 900 400"
           role="group"
           aria-label="Interactive seating map"
@@ -270,7 +309,13 @@ export function SeatMap({
             );
           })}
         </svg>
+        </div>
       </div>
+      {compact ? (
+        <p className="border-t border-[#deddd7] bg-white px-3 py-2 text-center text-xs text-[#4b5563]">
+          Mapu posouvejte tahem a přibližujte dvěma prsty.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -21,7 +21,7 @@ import { HoldCountdown } from "../components/hold-countdown";
 import { TestModeBanner } from "../components/test-mode-banner";
 
 const navLinkClass =
-  "flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-[#D61A5E]";
+  "flex items-center gap-1.5 text-sm font-medium text-white";
 
 const navLinkActiveClass = "underline decoration-2 underline-offset-4";
 
@@ -91,60 +91,16 @@ export function RootLayout() {
     <div className="flex min-h-screen flex-col bg-white">
       <TestModeBanner />
 
-      {/* Top gradient bar */}
-      <div className="bg-gradient-to-r from-[#931343] to-[#D61A5E] text-white">
-        <div className="flex flex-col items-center justify-between gap-3 px-6 py-3 sm:flex-row">
-          {/* Social icons */}
-          <div className="flex items-center gap-4">
-            {socialLinks.map(({ label, href, Icon }) => (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={label}
-                className="transition-opacity hover:opacity-70"
-              >
-                {Icon ? (
-                  <Icon size={18} />
-                ) : (
-                  <span className="text-sm font-bold">TikTok</span>
-                )}
-              </a>
-            ))}
-          </div>
-
-          {/* Quick links */}
-          <div className="flex items-center gap-3">
-            <a
-              href="https://tumbao.cz/e-shop/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
-            >
-              <ShoppingBasket size={14} />
-              Tumbao e-shop
-            </a>
-
-            <a
-              href="tel:+420603555461"
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
-            >
-              <Phone size={14} />
-              +420 603 555 461
-            </a>
-          </div>
-        </div>
-      </div>
+     
 
       {/* Main header */}
       <header
-        className={`${heldOrder ? "sticky top-0" : "relative"} z-20 border-b border-slate-100 bg-white`}
+        className={`${heldOrder ? "sticky top-0" : "relative"} z-20 border-b border-slate-100 bg-gradient-to-r from-[#931343] to-[#D61A5E] text-white`}
       >
         <div className="mx-auto flex flex-wrap items-center justify-between gap-3 px-6 py-5">
           <Link
             to="/"
-            className="text-lg font-bold tracking-tight text-slate-900 transition-colors hover:text-[#D61A5E]"
+            className="text-lg font-bold tracking-tight  transition-colors hover:text-[#D61A5E]"
           >
             Galavečer Tumbao 2027
           </Link>
@@ -207,7 +163,7 @@ export function RootLayout() {
             aria-label={menuOpen ? "Zavřít menu" : "Otevřít menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-sm p-2 text-slate-700 transition hover:bg-slate-100 lg:hidden"
+            className="rounded-sm p-2 text-white transition hover:bg-slate-100 lg:hidden"
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -328,6 +284,26 @@ export function RootLayout() {
 
             <div id="staff-logout-slot" />
 
+{/* Quick links */}
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <a
+              href="https://tumbao.cz/e-shop/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
+            >
+              <ShoppingBasket size={14} />
+              Tumbao e-shop
+            </a>
+
+            <a
+              href="tel:+420603555461"
+              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
+            >
+              <Phone size={14} />
+              +420 603 555 461
+            </a>
+          </div>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -336,8 +312,10 @@ export function RootLayout() {
               <ArrowUp size={16} />
               Nahoru
             </button>
+            
           </div>
         </div>
+  
       </footer>
     </div>
   );

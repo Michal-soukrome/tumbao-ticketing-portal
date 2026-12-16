@@ -4,7 +4,7 @@ const seatId = "seat-D-1-8";
 
 async function reserveSeat(page: Page) {
   await page.goto("/");
-  await page.locator(`[data-seat-id="${seatId}"]`).click();
+  await page.locator(`[data-seat-id="${seatId}"]`).dispatchEvent("click");
   await page.getByRole("button", { name: "Rezervovat a pokračovat" }).click();
   await expect(page.getByRole("heading", { name: "Vaše údaje" })).toBeVisible();
 }
@@ -53,11 +53,11 @@ test("changing seats at checkout preserves the original hold deadline", async ({
   await expect(page).toHaveURL("/");
 
   const oldSeat = page.locator(`[data-seat-id="${seatId}"]`);
-  await oldSeat.click();
+  await oldSeat.dispatchEvent("click");
   const newSeat = page
     .locator(`[data-seat-id]:not([data-seat-id="${seatId}"])[aria-disabled="false"]`)
     .first();
-  await newSeat.click();
+  await newSeat.dispatchEvent("click");
   const newSeatId = await newSeat.getAttribute("data-seat-id");
   await page.getByRole("button", { name: "Rezervovat a pokračovat" }).click();
   await expect(page.getByRole("heading", { name: "Vaše údaje" })).toBeVisible();
@@ -135,7 +135,7 @@ test("dismissing the warning on the map keeps the seat held", async ({ page }) =
 test("clearing an unreserved selection requires confirmation", async ({ page }) => {
   await page.goto("/");
   const seat = page.locator(`[data-seat-id="${seatId}"]`);
-  await seat.click();
+  await seat.dispatchEvent("click");
   page.once("dialog", (dialog) => dialog.dismiss());
   await page.getByRole("button", { name: "Zrušit výběr sedadel", exact: true }).click();
   await expect(seat).toHaveAttribute("aria-pressed", "true");

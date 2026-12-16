@@ -310,12 +310,13 @@ export function EventPage() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-0 md:p-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8">
         <div className="min-w-0">
           {/* MAP */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
-            <div className=" bg-white px-5 py-3">
+            <div className="p-3 bg-white">
+            <div className=" px-5 py-3">
               <div className="flex items-center justify-between flex-wrap gap-4">
                 <span className="text-sm font-medium text-slate-700">
                   Vyberte svá místa
@@ -382,6 +383,7 @@ export function EventPage() {
                 <i className="h-2.5 w-2.5 rounded-full bg-slate-500" />
                 Rezervace pořadatele
               </span>
+            </div>
             </div>
 
             <div className="min-h-auto p-3 sm:p-6 lg:min-h-[650px]">

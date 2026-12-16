@@ -120,7 +120,7 @@ export function AdminPage() {
           >
             <Icon size={20} className="text-primary" />
             <span className="text-sm text-slate-500">{label}</span>
-            <strong className="text-2xl font-semibold text-slate-900">
+            <strong className="text-lg md:text-2xl font-semibold text-slate-900">
               {value}
             </strong>
           </Card>
