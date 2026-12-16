@@ -5,6 +5,76 @@ event, venue map, seats, prices and administrator accounts. Nothing in this docu
 reseeds or truncates it. **Nothing is executed against the project until the person who owns it
 approves the specific gate (G1-G6).**
 
+## HANDOVER - state after session 2 (16 Dec 2026): G1-G5 done, G6 in progress
+
+The section below ("resume directly at G1") is historical. Current state of the **hosted production project**
+(sandbox payments only, nothing real sold):
+
+| Area | State |
+| --- | --- |
+| Gates | G0, G1 (backup + restore proof), G2a (history repair), G2 (4 migrations), G3 (secrets), G4 (functions), G5 (pg_net, Vault, cron) **done**. G6 in progress. |
+| Migrations | 14 recorded, newest `20261218100000_order_cancellation_gate` (adds `orders.cancel_requested_at`, `begin_/abort_order_cancellation`, `create_payment_attempt` refuses while a cancellation settles the provider session). Hosted fingerprint == `supabase/ops/expected/fingerprint-after-all-migrations.txt`, zero differences. |
+| Functions | All 15 repo functions deployed; payment functions redeployed with the cancellation change (`cancel-order` v12, `create-payment` v13, `stripe-webhook` v5, `reap-stripe-sessions` v5). |
+| Secrets (names) | `STRIPE_SECRET_KEY` (sandbox), `STRIPE_WEBHOOK_SECRET`, `APP_BASE_URL`, `MAIL_FROM`, `OUTBOX_WORKER_SECRET`, `RESEND_API_KEY`, `PRELAUNCH_PASSWORD`. `DEMO_FAKE_PAYMENT` is **unset** (it made `create-payment` answer 503 together with Stripe). Worker secret copy: `~/.tumbao-secrets/outbox_worker_secret` (needed again only for rotation). |
+| Cron | `expire-stale-ticket-orders`, `process-email-outbox`, `reap-stripe-sessions`, all every 30 s, active and succeeding. |
+| Frontend | Render, branch **`main`**, https://vstupenky.tumbao.cz, last pushed commit `66f652a`. Prelaunch gate **on**, `VITE_ANALYTICS_ENABLED` **unset** (banner and footer link hidden). Render build vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TEST_MODE=false`, `VITE_DEMO_PAYMENT=false`. |
+| Stripe | Sandbox only; webhook endpoint with the four `checkout.session.*` events; `STRIPE_ALLOW_LIVE_KEYS` unset. Comgate remains the production provider (adapter not started, waiting for its documentation and credentials). |
+| Backup | Logical dump + restore proof under `~/tumbao-backups/` on the owner's MacBook (outside Git; contains customer data). |
+
+### G6 matrix result so far
+
+| Test | Result | Note |
+| --- | --- | --- |
+| T1 happy path | PASS | order 00034 (and 00041-era runs); QR e-mail delivered to a real mailbox |
+| T2 webhook redelivery | PASS | HTTP 200, evidence unchanged, no second e-mail |
+| T3 declined card, then paid | PASS | order 00042 |
+| T4 3-D Secure | PASS | order 00043 |
+| T5 abandoned payment page | PASS (database) | order 00045: EXPIRED, attempt CANCELLED/`SESSION_EXPIRED`, no tickets/e-mails/refunds. **Direct check in the Stripe dashboard that the session shows "expired" is still outstanding.** |
+| T9 hold nearly over | PASS | order 00044: `HOLD_EXPIRING`, no session created |
+| T10 bad webhook signature | PASS | 400 |
+| T11 worker authentication | PASS | 401 without / with wrong header |
+| T12 demo isolation | PASS | anon RPC 401/404, flag false, no anon/authenticated privileges |
+| T6 late payment, seats free | **not run** | needs the reaper cron disabled temporarily |
+| T7 late payment, seats taken | **not run** | same |
+| T8 pay after cancel | **not run** | same; note the session is now also expired by the cancel flow itself |
+| T13 mail retry | **not run** | needs a wrong `RESEND_API_KEY` set temporarily, then restored |
+| T14 admin check-in | optional | |
+| T15 amount mismatch | automated tests only | cannot be produced through Stripe Checkout |
+| T16 cleanup | **not run** | see below |
+
+Also verified outside the matrix (G7): Stripe Back arrow returns to checkout with `?payment=incomplete`, details restored,
+original deadline kept, styled cancel dialog, explicit cancel expires the Stripe session and releases seats (order 00041:
+CANCELLED, attempt `SESSION_EXPIRED`), a new reservation after explicit cancel gets a fresh 10-minute hold (bug found and fixed
+in `551287f`: cancel was inheriting the old deadline). Local DB tests cover cancel vs concurrent payment and provider outage;
+the concurrent-payment-during-cancel case was **not** exercised against real Stripe.
+
+### Remaining tasks for the next session (each remote change needs the owner's explicit approval)
+
+1. Confirm in the Stripe sandbox dashboard that the sessions of orders 00041 and 00045 show as expired.
+2. T6, T7, T8: disable `reap-stripe-sessions` (`select cron.unschedule('reap-stripe-sessions')`), run the scenario, **re-create
+   the job** (SQL in 7.4, or `g5-schedule.sh`) and verify with `g5-verify.sh`. T13: set a wrong `RESEND_API_KEY`, pay, restore
+   the real key immediately. T14 optional.
+3. Test-data cleanup (needs "approved cleanup", dry run first): orders **00032-00045** from the G6/G7 testing. **PAID** (real
+   tickets, sold seats, outbox rows; each needs explicit confirmation): 00032, 00033, 00034, 00036, 00042, 00043. Others are
+   cancelled/expired/pending test orders. 00032 (typo e-mail) and the newer regular-address orders lack the `+tumbaotest@`
+   marker, so `cleanup-test-orders.sql` will not match them: handle as explicit exceptions. Re-verify every status first.
+4. Legacy demo orders (8, section 3.4): still untouched, separate approval.
+5. Before go-live: Comgate adapter (provider contract, cancel/expire semantics, webhook), live keys and `STRIPE_ALLOW_LIVE_KEYS`
+   decision, remove the prelaunch gate, verify the cleanup once more, then the sales sign-off in `PRODUCTION_CHECKLIST.md`.
+6. Analytics launch tasks (checklist A4): GTM/GA4 configuration, GTM Preview + DebugView verification, privacy policy review,
+   only then `VITE_ANALYTICS_ENABLED=true` + `VITE_GTM_ID` in Render.
+7. Known open items, not caused by this work: 8 pre-existing lint errors (seven `no-explicit-any`, one unused `Icon` in
+   `root-layout.tsx`); 6 Playwright tests in `purchase-flow.spec.ts` / `privacy.spec.ts` fail on the baseline too (heading
+   mismatch, unresolved); documented residual race: a session created in the instant between the cancellation gate closing and
+   the cancel finishing is expired by the reaper within ~30 s, a payment in that gap lands in reconciliation with an automatic refund.
+
+### Operator tooling (outside the repo, no secrets in it)
+
+`~/tumbao-ops-scripts/` holds the helper scripts (`g6-evidence.sh <ORDER>`, `g5-verify.sh`, `g7-db-check.sh pre|post`,
+`g7-recent-orders.sh`, `g6-t12.sh`, `g2-verify.sh`, `hosted-gate-test.sh`, and the one-time `g1`, `g2a`, `g3`, `g5` scripts).
+`source ~/.tumbao-secrets/db-env.sh` once per terminal asks for the pooler host, user and password (hidden, never written to disk);
+`tumbao-db-forget` clears it. Reads are read-only; writes always ask for a typed confirmation.
+
 ## HANDOVER - resume directly at G1 (written 16 Dec 2026)
 
 Scope is frozen: no new features, audits or refactors. Continue on a machine **with Docker**.
