@@ -9,7 +9,7 @@ max_rows = 1000
 
 [db]
 port = 54322
-major_version = 15
+major_version = 17
 
 [studio]
 enabled = true
@@ -48,4 +48,15 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.checkin-ticket]
+verify_jwt = false
+
+# Authenticated by the OUTBOX_WORKER_SECRET header instead of a Supabase JWT.
+[functions.process-email-outbox]
+verify_jwt = false
+
+[functions.reap-stripe-sessions]
+verify_jwt = false
+
+# Authenticated by the Stripe-Signature header (HMAC over the raw body), not a Supabase JWT.
+[functions.stripe-webhook]
 verify_jwt = false

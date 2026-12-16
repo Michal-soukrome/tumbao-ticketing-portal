@@ -15,7 +15,7 @@ describeDatabase('reserve_seats database concurrency', () => {
   let seatIds: string[]
 
   beforeAll(async () => {
-    seatIds = (await sql!<{ id: string }[]>`select id from public.seats s where s.is_active and not exists (select 1 from public.seat_allocations a where a.seat_id = s.id) order by id limit 6`).map((row) => row.id)
+    seatIds = (await sql!<{ id: string }[]>`select id from public.seats s where s.event_id = ${eventId}::uuid and s.is_active and not exists (select 1 from public.seat_allocations a where a.seat_id = s.id) order by id limit 6`).map((row) => row.id)
   })
 
   afterAll(async () => {
@@ -54,7 +54,9 @@ describeDatabase('reserve_seats database concurrency', () => {
   })
 
   it('keeps the original expiry when a cancelled reservation changes seats', async () => {
-    const availableSeats = await sql!<{ id: string }[]>`select id from public.seats s where s.is_active and not exists (select 1 from public.seat_allocations a where a.seat_id = s.id) order by id limit 2`
+    // Exclude the seats other tests in this file rely on; otherwise which seats are
+    // still free here depends on which overlapping reservation won earlier.
+    const availableSeats = await sql!<{ id: string }[]>`select id from public.seats s where s.event_id = ${eventId}::uuid and s.is_active and s.id <> all(${seatIds}::uuid[]) and not exists (select 1 from public.seat_allocations a where a.seat_id = s.id) order by id limit 2`
     const session = `seat-change-${Date.now()}-${Math.random()}`
     const accessHash = `access-${session}`
     const first = await sql!<{ result: { order_id: string; expires_at: string } }[]>`select public.reserve_seats(${eventId}::uuid, array[${availableSeats[0]!.id}::uuid], ${session}, ${accessHash}, null, null) as result`

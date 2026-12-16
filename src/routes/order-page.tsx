@@ -71,11 +71,21 @@ export function OrderPage({ orderId }: { orderId: string }) {
             ? "Probíhá zpracování platby…"
             : order.data.status === "EXPIRED"
               ? "Rezervace vypršela"
-              : "Platba selhala"}
+              : order.data.status === "CANCELLED"
+                ? "Objednávka byla zrušena"
+                : order.data.status === "RECONCILIATION_REQUIRED"
+                  ? "Platbu jsme přijali a ověřujeme ji"
+                  : "Platba selhala"}
         </h1>
         <p className="text-sm text-slate-500">
           Objednávka {order.data.orderNumber}
         </p>
+        {order.data.status === "RECONCILIATION_REQUIRED" && (
+          <p className="text-sm text-slate-600">
+            Vstupenky zatím nelze vystavit. Podpora vás bude kontaktovat e-mailem,
+            případně platbu vrátí. Uveďte prosím číslo objednávky.
+          </p>
+        )}
         <Badge tone="warning">{orderStatusLabel(order.data.status)}</Badge>
       </div>
     );

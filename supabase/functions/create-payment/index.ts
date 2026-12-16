@@ -2,6 +2,8 @@ import { z } from "npm:zod@4";
 import { preflight } from "../_shared/cors.ts";
 import { apiError, json, methodNotAllowed } from "../_shared/http.ts";
 import { loadOrder } from "../_shared/orders.ts";
+import { startStripePayment } from "../_shared/stripe-payments.ts";
+import { stripeConfigured, stripeDeps } from "../_shared/stripe-runtime.ts";
 import { serviceClient, sha256 } from "../_shared/supabase.ts";
 
 const requestSchema = z.object({
@@ -18,21 +20,25 @@ const knownErrors: Record<string, [string, number, string]> = {
     409,
     "The reserved inventory no longer matches this order.",
   ],
+  // The database refuses demo payments unless public.app_flags.demo_payments is on.
+  DEMO_PAYMENTS_DISABLED: ["PAYMENT_NOT_CONFIGURED", 503, "Online payments are not available yet."],
 };
 
-// shortcut: only the intentional demo "fake pay" exists, no real provider yet;
-// implement the provider flow per ARCHITECTURE.md §8 before go-live and unset DEMO_FAKE_PAYMENT.
+// Exactly one payment mode may be active. Demo "fake pay" (free tickets) and a real provider
+// configured at the same time is a misconfiguration, and the safe answer is to take no payment.
 Deno.serve(async (request) => {
   const optionsResponse = preflight(request);
   if (optionsResponse) return optionsResponse;
   if (request.method !== "POST") return methodNotAllowed();
 
-  if (Deno.env.get("DEMO_FAKE_PAYMENT") !== "true")
-    return apiError(
-      "PAYMENT_NOT_CONFIGURED",
-      "Online payments are not available yet.",
-      503,
-    );
+  const demo = Deno.env.get("DEMO_FAKE_PAYMENT") === "true";
+  const stripe = stripeConfigured();
+  if (demo && stripe) {
+    console.error(JSON.stringify({ event: "create-payment-misconfigured", reason: "DEMO_AND_STRIPE_BOTH_ENABLED" }));
+    return apiError("PAYMENT_NOT_CONFIGURED", "Online payments are not available yet.", 503);
+  }
+  if (!demo && !stripe)
+    return apiError("PAYMENT_NOT_CONFIGURED", "Online payments are not available yet.", 503);
 
   try {
     const parsed = requestSchema.safeParse(
@@ -42,6 +48,16 @@ Deno.serve(async (request) => {
       return apiError("VALIDATION_ERROR", "The payment request is invalid.", 422);
 
     const tokenHash = await sha256(parsed.data.access_token);
+
+    if (stripe) {
+      const result = await startStripePayment(stripeDeps(), {
+        orderId: parsed.data.order_id,
+        accessTokenHash: tokenHash,
+      });
+      if (result.kind === "error") return apiError(result.code, result.message, result.status);
+      return json({ kind: "redirect", url: result.url });
+    }
+
     const { error } = await serviceClient().rpc("demo_fake_pay", {
       p_order_id: parsed.data.order_id,
       p_access_token_hash: tokenHash,

@@ -1283,7 +1283,9 @@ Keep customer-facing components visually calmer than the admin interface.
 
 These do not block Phase 0/1 database work but must be resolved before corresponding integration work:
 
-1. **Payment provider:** implement GoPay or Comgate first, not both simultaneously.
+1. **Payment provider:** ~~implement GoPay or Comgate first~~ **Decided: Comgate** is the production provider; the
+   adapter waits for Comgate's technical documentation and credentials. Stripe is the fallback/test provider
+   (see `PAYMENT_ADAPTER_CONTRACT.md`).
 2. **Venue layout:** obtain the real GoJa Music Hall seat/section plan and pricing categories; use a generated placeholder only until then.
 3. **Maximum tickets per order:** choose a business limit; default engineering assumption can be 10 until confirmed.
 4. **Refund/resale policy:** confirm whether refunded seats may always return to sale before the event or whether some cases require manual review.

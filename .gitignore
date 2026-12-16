@@ -9,3 +9,10 @@ test-results/
 .DS_Store
 supabase/.branches/
 supabase/.temp/
+email-preview/
+
+backups/
+*.dump
+
+.mcp.json
+Stripe integrace.txt

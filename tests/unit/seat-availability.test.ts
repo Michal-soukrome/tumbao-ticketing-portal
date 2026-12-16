@@ -16,6 +16,9 @@ vi.mock("../../src/app/runtime-context", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
+  // EventPage reads router state through a selector; a fresh visit carries no state.
+  useLocation: ({ select }: { select: (location: { state: Record<string, unknown> }) => unknown }) =>
+    select({ state: {} }),
 }));
 vi.mock("../../src/components/seat-map", async () => {
   const { createElement } = await import("react");

@@ -11,11 +11,14 @@ enabled and, most importantly, how to remove it before real sales. See the
 | --- | --- | --- |
 | `create-payment` Edge Function | `supabase/functions/create-payment` | Without the flag it returns `503 PAYMENT_NOT_CONFIGURED`. With the flag it marks the order paid and issues tickets. |
 | `DEMO_FAKE_PAYMENT=true` | **Supabase** secret (not Render) | Enables fake pay. Strict match: the value must be exactly `true`. |
-| `public.demo_fake_pay()` | `supabase/migrations/20261204160000_demo_fake_pay.sql` | Atomically sets seats `SOLD`, creates tickets, sets the order `PAID`. Callable by `service_role` only. |
+| `public.demo_fake_pay()` | `supabase/migrations/20261204160000_demo_fake_pay.sql`, rewritten by `20261216100100_payment_finalization.sql` | Creates a `demo` payment attempt and runs the real `finalize_payment()`. Callable by `service_role` only, **and refuses to run unless the database flag below is on**. |
+| `public.app_flags.demo_payments` | enabled by hand with `supabase/demo/enable-demo-payments.sql` | Database-level switch, `false` by default and never changed by a migration. `demo_fake_pay()`, `create_payment_attempt('demo')` and `finalize_payment('demo')` all raise `DEMO_PAYMENTS_DISABLED` while it is off. |
 | `VITE_DEMO_PAYMENT=true` | **Render** build variable | Shows a "Demo platba" banner on every page. Baked in at build time; redeploy the frontend after changing it. |
 
-What fake pay does **not** do: no `payment_attempts` row, no confirmation email,
-no accounting reference. Orders created this way are test data.
+Because demo pay now uses the real finalization path, it issues production-format
+tickets, writes a `payment_attempts` row (provider `demo`) and queues the
+confirmation e-mail (it is only sent if the outbox worker is deployed). It still has no
+accounting reference. Orders created this way are test data.
 
 Anyone can obtain free tickets while `DEMO_FAKE_PAYMENT=true`. Keep the demo
 URL private and never enable it alongside real sales.
@@ -24,6 +27,7 @@ URL private and never enable it alongside real sales.
 
 ```
 npx supabase db push
+# run supabase/demo/enable-demo-payments.sql in the SQL editor of the DEMO project only
 npx supabase secrets set DEMO_FAKE_PAYMENT=true --project-ref <ref>
 npx supabase functions deploy create-payment --project-ref <ref>
 ```
@@ -57,11 +61,16 @@ available-seat count assumes a single event.
 
 Do these before opening real sales, in this order:
 
-1. Implement the real provider flow (payment creation, verified webhook,
-   `finalize_payment()`, `payment_attempts`, confirmation email) per
-   [ARCHITECTURE.md](./ARCHITECTURE.md) sections 8 and 9, replacing the body of
-   `create-payment`.
-2. Add a migration that runs `drop function public.demo_fake_pay(uuid, text);`.
+1. Implement the real provider adapter (payment creation and verified webhook)
+   against the provider-independent contract in
+   [PAYMENT_ADAPTER_CONTRACT.md](./PAYMENT_ADAPTER_CONTRACT.md), replacing the body
+   of `create-payment`. `finalize_payment()`, `payment_attempts` and the e-mail
+   outbox already exist.
+2. Make sure the flag is off: `select enabled from public.app_flags where key =
+   'demo_payments'` must return `false` (it is `false` unless
+   `enable-demo-payments.sql` was run). Then add a migration that runs `drop function
+   public.demo_fake_pay(uuid, text);` for the production project (keep it in any
+   demo project that still needs it).
 3. `npx supabase secrets unset DEMO_FAKE_PAYMENT --project-ref <ref>`.
 4. Remove `VITE_DEMO_PAYMENT` from Render and redeploy; remove the banner code
    in `src/components/test-mode-banner.tsx` and the variable in

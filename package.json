@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:db": "vitest run tests/database",
+    "test:db:embedded": "node scripts/embedded-test-db.mjs -- npx vitest run tests/database",
     "check": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
