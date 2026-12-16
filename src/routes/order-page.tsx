@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Clock3, Printer } from "lucide-react";
+import { CheckCircle2, Clock3, Download, Printer } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { clearActiveOrder, getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
 import { Badge, Button, Card, EmptyState, Notice } from "../components/ui";
@@ -12,6 +12,7 @@ import {
   seatLabel,
   ticketStatusLabel,
 } from "../domain/models";
+import { downloadTicketImage, downloadTicketsPdf } from "../lib/ticket-export";
 
 // NOTE: same caveat as the other pages — `Badge`, `Button`, `Card`,
 // `EmptyState`, and `Notice` come from "../components/ui" and I'm assuming
@@ -27,6 +28,8 @@ export function OrderPage({ orderId }: { orderId: string }) {
     refetchInterval: (query) =>
       query.state.data?.status === "PENDING" ? 2500 : false,
   });
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const isPaid = order.data?.status === "PAID";
   useEffect(() => {
     if (isPaid) clearActiveOrder(orderId);
@@ -90,6 +93,23 @@ export function OrderPage({ orderId }: { orderId: string }) {
       </div>
     );
 
+  const exportable = order.data.tickets.filter((ticket) => ticket.status !== "VOID");
+  const exportMeta = {
+    orderNumber: order.data.orderNumber,
+    eventLine: "29. 5. 2027 · GoJa Music Hall, Praha",
+  };
+  const runExport = async (action: () => Promise<void>) => {
+    setExporting(true);
+    setExportError(false);
+    try {
+      await action();
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className=" px-4 py-8">
       <section className="flex flex-col items-center gap-2 py-10 text-center">
@@ -104,12 +124,28 @@ export function OrderPage({ orderId }: { orderId: string }) {
           Objednávka {order.data.orderNumber} ·{" "}
           {formatMoney(order.data.totalMinor, order.data.currency)}
         </p>
-        <Button
-          className="mt-4 flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary"
-          onClick={() => window.print()}
-        >
-          <Printer size={18} /> Vytisknout vstupenky
-        </Button>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3 print:hidden">
+          <Button
+            className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary disabled:opacity-60"
+            disabled={exporting}
+            onClick={() =>
+              runExport(() => downloadTicketsPdf(exportable, exportMeta))
+            }
+          >
+            <Download size={18} /> Stáhnout vstupenky (PDF)
+          </Button>
+          <Button
+            className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50"
+            onClick={() => window.print()}
+          >
+            <Printer size={18} /> Vytisknout vstupenky
+          </Button>
+        </div>
+        {exportError ? (
+          <Notice className="mt-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden">
+            Vstupenky se nepodařilo stáhnout. Zkuste to prosím znovu nebo použijte tisk.
+          </Notice>
+        ) : null}
       </section>
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {order.data.tickets.map((ticket) => (
@@ -143,6 +179,17 @@ export function OrderPage({ orderId }: { orderId: string }) {
             <small className="text-xs text-slate-500">
               Předložte tento kód při vstupu. Platí pro jedno odbavení.
             </small>
+            {ticket.status !== "VOID" ? (
+              <Button
+                className="mt-1 flex items-center gap-1.5 rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 print:hidden"
+                disabled={exporting}
+                onClick={() =>
+                  runExport(() => downloadTicketImage(ticket, exportMeta))
+                }
+              >
+                <Download size={14} /> Stáhnout obrázek
+              </Button>
+            ) : null}
           </Card>
         ))}
       </div>
