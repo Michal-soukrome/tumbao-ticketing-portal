@@ -183,6 +183,19 @@ production-critical: never reset, reseed or truncate it.
       every five seconds are about 14,400 availability calls per hour).
 - [ ] Complete a staging rehearsal on the hosted project: purchase, payment, delivery, admin
       lookup (see runbook matrix); clean up with the approved cleanup script.
+- [ ] **Analytics (optional for launch; code is deployed but OFF).** `VITE_ANALYTICS_ENABLED` stays unset/`false`
+      and no `VITE_GTM_ID` is configured in Render until all of the following are done (see `docs/ANALYTICS.md`):
+      - [ ] Configure the GTM container and the GA4 property exactly as described there (automatic page view off,
+            `page_location` / `page_referrer` taken from the data layer, no built-in URL variables, Enhanced
+            Measurement URL options off).
+      - [ ] Verify with GTM Preview and GA4 DebugView on a production-like build: nothing loads before consent, revoking
+            consent stops events, no order id / query string / fragment / provider URL appears in any event, and the
+            ecommerce events (`view_item`, `begin_checkout`, `add_payment_info`, `purchase` once per order) carry the
+            expected values in CZK.
+      - [ ] Complete and review the privacy policy (analytics section is a draft: retention, processors, non-EEA
+            transfer, legal basis) before enabling analytics.
+      - [ ] Only then set `VITE_ANALYTICS_ENABLED=true` and `VITE_GTM_ID` in Render (analytics also stays off while the
+            pre-launch gate is on).
 - [ ] **Sales sign-off**: explicit organizer and technical-owner approval before opening sales.
 
 ## Part B - Event readiness (before 29 May 2027)
