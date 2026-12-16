@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CreditCard, LockKeyhole } from "lucide-react";
@@ -6,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
-import { useChangeSeats } from "../app/use-change-seats";
+import { cancelErrorMessage, useChangeSeats } from "../app/use-change-seats";
 import { HoldCountdown } from "../components/hold-countdown";
 import {
   Button,
@@ -59,6 +60,21 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
       billingTaxId: "",
     },
   });
+  // Returning from the provider's page (Back arrow) lands here with ?payment=incomplete.
+  const returnedUnpaid = new URLSearchParams(window.location.search).get("payment") === "incomplete";
+  // The details were saved on the order before the payment started: restore them (the access token proves ownership).
+  const savedCustomer = order.data?.customer;
+  const formReset = form.reset;
+  useEffect(() => {
+    if (!savedCustomer) return;
+    formReset({
+      name: savedCustomer.name ?? "",
+      email: savedCustomer.email ?? "",
+      phone: savedCustomer.phone ?? "",
+      billingCompany: savedCustomer.billingCompany ?? "",
+      billingTaxId: savedCustomer.billingTaxId ?? "",
+    });
+  }, [savedCustomer, formReset]);
   const submit = useMutation({
     mutationFn: async (customer: CustomerForm) => {
       if (!credentials)
@@ -106,12 +122,20 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
     return (
       <div className=" px-4 py-8">
         <EmptyState title={orderStatusLabel(order.data.status)}>
+          {order.data.status === "EXPIRED" || order.data.status === "CANCELLED" ? (
+            <p className="text-sm text-slate-600">
+              {order.data.status === "EXPIRED"
+                ? "Rezervace vypršela a sedadla byla uvolněna."
+                : "Objednávka byla zrušena a sedadla jsou znovu k dispozici."}{" "}
+              Vyberte prosím sedadla znovu.
+            </p>
+          ) : null}
           <Link
-            to="/order/$orderId"
+            to={order.data.status === "EXPIRED" || order.data.status === "CANCELLED" ? "/" : "/order/$orderId"}
             params={{ orderId }}
             className="mt-2 inline-block text-sm font-medium text-rose-600 hover:text-rose-700 hover:underline"
           >
-            Zobrazit stav objednávky
+            {order.data.status === "EXPIRED" || order.data.status === "CANCELLED" ? "Vybrat sedadla znovu" : "Zobrazit stav objednávky"}
           </Link>
         </EmptyState>
       </div>
@@ -138,6 +162,14 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
           onExpired={() => void order.refetch()}
         />
       </div>
+      {returnedUnpaid ? (
+        <Notice
+          tone="warning"
+          className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          Platba nebyla dokončena. Rezervace stále platí do původního času – můžete platbu zopakovat, nebo objednávku zrušit.
+        </Notice>
+      ) : null}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
         <Card className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <form
@@ -252,11 +284,27 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
                 ? "Uvolňuji sedadla…"
                 : "Změnit nebo zrušit výběr sedadel"}
             </button>
+            <button
+              className="mt-2 block rounded-full border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+              type="button"
+              data-testid="cancel-order"
+              disabled={changeSeats.isPending || submit.isPending}
+              onClick={() =>
+                changeSeats.confirmChange(
+                  credentials,
+                  { onSuccess: () => navigate({ to: "/" }) },
+                  "cancel",
+                )
+              }
+            >
+              Zrušit objednávku
+            </button>
             {changeSeats.error ? (
               <Notice className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                Držená místa nemohla být uvolněna. Zkuste to prosím znovu.
+                {cancelErrorMessage(changeSeats.error)}
               </Notice>
             ) : null}
+            {changeSeats.dialog}
           </div>
           <ul className="mt-4 flex flex-col gap-2 text-sm">
             {order.data.seats.map((seat) => (

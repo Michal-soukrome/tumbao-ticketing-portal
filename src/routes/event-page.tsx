@@ -10,7 +10,7 @@ import {
   rememberOrder,
 } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
-import { useChangeSeats } from "../app/use-change-seats";
+import { cancelErrorMessage, useChangeSeats } from "../app/use-change-seats";
 import {
   AppError,
   formatMoney,
@@ -475,9 +475,10 @@ export function EventPage() {
           ) : null}
           {changeSeats.error ? (
             <Notice className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              Držená místa nemohla být uvolněna. Zkuste to prosím znovu.
+              {cancelErrorMessage(changeSeats.error)}
             </Notice>
           ) : null}
+          {changeSeats.dialog}
           {reserveError ? (
             <Notice className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {reserveError}

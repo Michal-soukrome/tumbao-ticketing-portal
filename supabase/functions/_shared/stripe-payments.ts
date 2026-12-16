@@ -142,7 +142,7 @@ export function buildCheckoutSessionParams(context: CheckoutContext, appBaseUrl:
       },
     },
     success_url: `${appBaseUrl}/order/${context.order_id}`,
-    cancel_url: `${appBaseUrl}/checkout/${context.order_id}`,
+    cancel_url: `${appBaseUrl}/checkout/${context.order_id}?payment=incomplete`,
     metadata,
     payment_intent_data: { metadata, description: `${context.event_name} – ${context.order_number}` },
   };
@@ -378,6 +378,34 @@ export async function handleStripeEvent(deps: PaymentDeps, event: StripeEvent): 
 export interface ReapSummary { examined: number; expired: number; finalized: number; failed: number }
 
 /**
+ * Closes one session: expires it, or - when Stripe says it is no longer open - reads its final state.
+ * A completed session is processed as a payment. Throws when the outcome cannot be established.
+ */
+export async function settleStripeSession(deps: PaymentDeps, providerRef: string): Promise<SessionOutcome> {
+  let session: StripeSession;
+  try {
+    session = await deps.stripe.expireCheckoutSession(providerRef);
+  } catch (error) {
+    if (!(error instanceof StripeApiError) || error.ambiguous) throw error;
+    session = await deps.stripe.retrieveCheckoutSession(providerRef); // already completed or expired
+  }
+  return processStripeSession(deps, session, session.status === "expired" ? "expired" : "payment");
+}
+
+/** Adapter for order-cancellation.ts. "PAID" when the session had completed and was finalized. */
+export function stripeCancellationAdapter(deps: PaymentDeps) {
+  return {
+    async settleSession(providerRef: string): Promise<"CLOSED" | "PAID"> {
+      const outcome = await settleStripeSession(deps, providerRef);
+      if (outcome.action === "marked") return "CLOSED";
+      if (outcome.action === "finalized") return "PAID";
+      // awaiting_payment / ignored / anomaly: the provider state is not a clean "closed" - do not cancel.
+      throw new Error(`SESSION_NOT_CLOSED:${outcome.action}`);
+    },
+  };
+}
+
+/**
  * Expires sessions whose order can no longer be paid on time, so a customer cannot pay for seats
  * we stopped holding. Stripe applies expire atomically: either the session expires and can never
  * be paid, or it was already completed and we process that payment instead.
@@ -389,14 +417,7 @@ export async function reapStaleSessions(deps: PaymentDeps, limit = 50): Promise<
   const summary: ReapSummary = { examined: stale.length, expired: 0, finalized: 0, failed: 0 };
   for (const item of stale) {
     try {
-      let session: StripeSession;
-      try {
-        session = await deps.stripe.expireCheckoutSession(item.provider_ref);
-      } catch (error) {
-        if (!(error instanceof StripeApiError) || error.ambiguous) throw error;
-        session = await deps.stripe.retrieveCheckoutSession(item.provider_ref); // already completed or expired
-      }
-      const outcome = await processStripeSession(deps, session, session.status === "expired" ? "expired" : "payment");
+      const outcome = await settleStripeSession(deps, item.provider_ref);
       if (outcome.action === "marked") summary.expired += 1;
       else if (outcome.action === "finalized") summary.finalized += 1;
     } catch (error) {

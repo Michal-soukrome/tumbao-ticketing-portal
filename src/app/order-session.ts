@@ -60,3 +60,25 @@ export function clearSeatChangeContinuation() {
   sessionStorage.removeItem(seatChangeOrderKey)
   sessionStorage.removeItem(seatChangeTokenKey)
 }
+
+// One-shot Czech notice shown at the top of the next page: set when a reservation ended without a purchase.
+export type FlashNotice = 'cancelled' | 'expired' | 'incomplete'
+const flashKey = 'tumbao:flash-notice'
+export const FLASH_NOTICE_EVENT = 'tumbao:flash-notice'
+export const flashNoticeText: Record<FlashNotice, string> = {
+  cancelled: 'Objednávka byla zrušena a sedadla jsou znovu k dispozici. Vyberte prosím sedadla znovu.',
+  expired: 'Rezervace vypršela a sedadla byla uvolněna. Vyberte prosím sedadla znovu.',
+  incomplete: 'Platba nebyla dokončena. Rezervace stále platí do původního času – můžete platbu zopakovat, nebo objednávku zrušit.',
+}
+export function setFlashNotice(notice: FlashNotice) {
+  sessionStorage.setItem(flashKey, notice)
+  window.dispatchEvent(new Event(FLASH_NOTICE_EVENT))
+}
+export function getFlashNotice(): FlashNotice | null {
+  const value = sessionStorage.getItem(flashKey)
+  return value === 'cancelled' || value === 'expired' || value === 'incomplete' ? value : null
+}
+export function clearFlashNotice() {
+  sessionStorage.removeItem(flashKey)
+  window.dispatchEvent(new Event(FLASH_NOTICE_EVENT))
+}

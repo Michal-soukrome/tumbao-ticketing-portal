@@ -14,11 +14,17 @@ import { useEffect, useState } from "react";
 import {
   ACTIVE_ORDER_CHANGED_EVENT,
   clearActiveOrder,
+  clearFlashNotice,
+  FLASH_NOTICE_EVENT,
+  flashNoticeText,
   getActiveOrderCredentials,
+  getFlashNotice,
+  setFlashNotice,
 } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
 import { HoldCountdown } from "../components/hold-countdown";
 import { TestModeBanner } from "../components/test-mode-banner";
+import { Notice } from "../components/ui";
 
 const navLinkClass =
   "flex items-center gap-1.5 text-sm font-medium text-white";
@@ -75,6 +81,8 @@ export function RootLayout() {
   useEffect(() => {
     if (!activeCredentials || activeOrder.isPending) return;
     if (activeOrder.isError || activeOrder.data?.status !== "PENDING") {
+      // The hold ended without a purchase: tell the customer once, then forget the stale order.
+      if (activeOrder.data?.status === "EXPIRED") setFlashNotice("expired");
       clearActiveOrder(activeCredentials.orderId);
       setActiveCredentials(null);
     }
@@ -86,6 +94,12 @@ export function RootLayout() {
   ]);
   const heldOrder =
     activeOrder.data?.status === "PENDING" ? activeOrder.data : null;
+  const [flash, setFlash] = useState(getFlashNotice);
+  useEffect(() => {
+    const refresh = () => setFlash(getFlashNotice());
+    window.addEventListener(FLASH_NOTICE_EVENT, refresh);
+    return () => window.removeEventListener(FLASH_NOTICE_EVENT, refresh);
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -214,6 +228,19 @@ export function RootLayout() {
       </header>
 
       {/* Page content */}
+      {flash && flash !== "incomplete" ? (
+        <div className="mx-auto w-full max-w-5xl px-4 pt-4" data-testid="flash-notice">
+          <Notice
+            tone={flash === "expired" ? "warning" : "info"}
+            className="flex items-start justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          >
+            <span>{flashNoticeText[flash]}</span>
+            <button type="button" className="shrink-0 font-semibold underline" onClick={clearFlashNotice}>
+              Rozumím
+            </button>
+          </Notice>
+        </div>
+      ) : null}
       <main className="flex-1">
         <Outlet />
       </main>

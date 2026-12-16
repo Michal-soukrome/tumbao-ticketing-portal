@@ -1,13 +1,14 @@
 import { createHmac, randomUUID } from 'node:crypto'
-import { afterAll, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import { renderConfirmationEmail } from '../../supabase/functions/_shared/confirmation-email'
 import {
   processOutboxBatch, type ClaimedJob, type ConfirmationSource, type OutboxStore,
 } from '../../supabase/functions/_shared/outbox-worker'
+import { cancelOrderWithProviders } from '../../supabase/functions/_shared/order-cancellation'
 import type { RpcClient } from '../../supabase/functions/_shared/payment-finalization'
 import { StripeApiError, verifyStripeSignature, type StripeApi, type StripeSession } from '../../supabase/functions/_shared/stripe'
 import {
-  APP_MARKER, handleStripeEvent, reapStaleSessions, startStripePayment, type PaymentDeps, type StripeEvent,
+  APP_MARKER, handleStripeEvent, reapStaleSessions, startStripePayment, stripeCancellationAdapter, type PaymentDeps, type StripeEvent,
 } from '../../supabase/functions/_shared/stripe-payments'
 import {
   allocations, attemptRow, auditActions, describeDatabase, lapseHold, makeEvent, orderRow, outboxOf, reserve, sql, ticketsOf,
@@ -435,5 +436,56 @@ describeDatabase('Stripe Hosted Checkout, end to end (fake Stripe, real Postgres
     expect(await ticketsOf(order.orderId)).toEqual(issued) // same rows, same credentials: nothing was reissued
     expect((await outboxOf(order.orderId))[0]!.status).toBe('SENT')
     outcomes = []
+  })
+
+  describe('customer cancels while a Stripe session is open', () => {
+    const cancelNow = (deps: PaymentDeps, order: Order) =>
+      cancelOrderWithProviders(db, { stripe: stripeCancellationAdapter(deps) }, { orderId: order.orderId, accessTokenHash: order.accessHash })
+
+    it('expires the session at Stripe, then cancels and releases the seats; the old session can no longer be paid', async () => {
+      const { stripe, deps } = setup()
+      const { fixture, order } = await newOrder()
+      const id = sessionIdOf(((await start(deps, order)) as { url: string }).url)
+      expect(await cancelNow(deps, order)).toEqual({ kind: 'cancelled' })
+      expect(stripe.sessions.get(id)!.status).toBe('expired')
+      expect(await orderRow(order.orderId)).toMatchObject({ status: 'CANCELLED' })
+      expect(await allocations(fixture.seatIds)).toHaveLength(0)
+      expect(await attemptRow((await sql<{ id: string }[]>`select id from public.payment_attempts where order_id = ${order.orderId}::uuid`)[0]!.id)).toMatchObject({ status: 'CANCELLED' })
+    })
+
+    it('the customer already paid (webhook not yet delivered): tickets are issued and the order is NOT cancelled', async () => {
+      const { stripe, deps } = setup()
+      const { order } = await newOrder()
+      const id = sessionIdOf(((await start(deps, order)) as { url: string }).url)
+      stripe.pay(id)
+      expect(await cancelNow(deps, order)).toMatchObject({ kind: 'error', status: 409, code: 'ORDER_NOT_CANCELLABLE' })
+      expect(await orderRow(order.orderId)).toMatchObject({ status: 'PAID' })
+      expect(await ticketsOf(order.orderId)).toHaveLength(2)
+    })
+
+    it('Stripe outage: the cancellation is reported as failed, seats stay held, and a retry payment still works', async () => {
+      const { stripe, deps } = setup()
+      const { fixture, order } = await newOrder()
+      await start(deps, order)
+      const original = stripe.expireCheckoutSession.bind(stripe)
+      stripe.expireCheckoutSession = async () => { throw new StripeApiError(0, undefined, true) }
+      expect(await cancelNow(deps, order)).toMatchObject({ kind: 'error', status: 503, code: 'PAYMENT_PROVIDER_UNAVAILABLE' })
+      stripe.expireCheckoutSession = original
+      expect(await orderRow(order.orderId)).toMatchObject({ status: 'PENDING' })
+      expect((await allocations(fixture.seatIds)).map((row) => row.status)).toEqual(['HELD', 'HELD'])
+      const again = await start(deps, order) // the open session is reused: payment is still possible
+      expect(again.kind).toBe('redirect')
+      expect(stripe.creates).toBe(1)
+    })
+
+    it('returning from the hosted page and paying again reuses the same open session (no second charge)', async () => {
+      const { stripe, deps } = setup()
+      const { order } = await newOrder()
+      const first = (await start(deps, order)) as { url: string }
+      const second = (await start(deps, order)) as { url: string }
+      expect(second.url).toBe(first.url)
+      expect(stripe.creates).toBe(1)
+      expect(stripe.lastParams.cancel_url).toBe(`https://tickets.example.test/checkout/${order.orderId}?payment=incomplete`)
+    })
   })
 })

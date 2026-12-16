@@ -48,6 +48,7 @@ column orders.access_token_hash text nullable=NO default=
 column orders.billing_address jsonb nullable=YES default=
 column orders.billing_company text nullable=YES default=
 column orders.billing_tax_id text nullable=YES default=
+column orders.cancel_requested_at timestamptz nullable=YES default=
 column orders.cancelled_at timestamptz nullable=YES default=
 column orders.created_at timestamptz nullable=NO default=now()
 column orders.currency bpchar nullable=NO default=
@@ -206,7 +207,9 @@ enum outbox_status PENDING,PROCESSING,SENT,FAILED,DEAD,CANCELLED
 enum payment_status CREATED,PENDING,PAID,FAILED,CANCELLED,RECONCILIATION_REQUIRED
 enum refund_status REQUESTED,PENDING,SUCCEEDED,FAILED
 enum ticket_status VALID,CHECKED_IN,VOID
+execute public.abort_order_cancellation(p_order_id uuid, p_access_token_hash text) service_role
 execute public.attach_provider_session(p_payment_attempt_id uuid, p_provider text, p_provider_ref text, p_redirect_url text, p_provider_status text) service_role
+execute public.begin_order_cancellation(p_order_id uuid, p_access_token_hash text) service_role
 execute public.cancel_email_outbox(p_id uuid, p_claim_token uuid, p_reason text) service_role
 execute public.cancel_pending_order(p_order_id uuid, p_access_token_hash text) service_role
 execute public.claim_email_outbox(p_limit integer, p_lease_seconds integer, p_max_attempts integer) service_role
@@ -231,12 +234,14 @@ execute public.mark_payment_attempt_failed(p_payment_attempt_id uuid, p_provider
 execute public.record_payment_anomaly(p_provider text, p_provider_ref text, p_reason text, p_details jsonb) service_role
 execute public.reserve_seats(p_event_id uuid, p_seat_ids uuid[], p_session_id_hash text, p_access_token_hash text) service_role
 execute public.reserve_seats(p_event_id uuid, p_seat_ids uuid[], p_session_id_hash text, p_access_token_hash text, p_previous_order_id uuid, p_previous_access_token_hash text) service_role
+function public.abort_order_cancellation(p_order_id uuid, p_access_token_hash text) md5=ed2f577c0fcc109b85a02870bed3c1ff
 function public.attach_provider_session(p_payment_attempt_id uuid, p_provider text, p_provider_ref text, p_redirect_url text, p_provider_status text) md5=d70d35893c66e906a975da047b85a2c2
+function public.begin_order_cancellation(p_order_id uuid, p_access_token_hash text) md5=0e249250f67fffacacd6ce20af7abcac
 function public.cancel_email_outbox(p_id uuid, p_claim_token uuid, p_reason text) md5=a526cdb257cc1b4346a4d2443d50413d
 function public.cancel_pending_order(p_order_id uuid, p_access_token_hash text) md5=5fdc78de6c4f989243abb4566ebae5dd
 function public.claim_email_outbox(p_limit integer, p_lease_seconds integer, p_max_attempts integer) md5=d127befaa89446bfb28a884a8f3acb5f
 function public.complete_email_outbox(p_id uuid, p_claim_token uuid, p_provider_message_id text) md5=d011117fa5b9d7b9d1cfb34658af05e8
-function public.create_payment_attempt(p_order_id uuid, p_access_token_hash text, p_provider text) md5=1a3c28451d6994ba8305d2f3d6be0ce1
+function public.create_payment_attempt(p_order_id uuid, p_access_token_hash text, p_provider text) md5=7fd75d4a48b55abfd69b130a0be7ba3d
 function public.demo_fake_pay(p_order_id uuid, p_access_token_hash text) md5=abdbce186be609d0dbd99f924a1d90c5
 function public.demo_payments_enabled() md5=483a9b2eafbf4b29627ce0d3a749efd0
 function public.email_outbox_health() md5=1fc7c6b227f47bd7f7e3a798bff909fc
