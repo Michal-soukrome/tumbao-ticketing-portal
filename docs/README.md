@@ -4,6 +4,11 @@ Implementation of the single-event ticketing system specified by [ARCHITECTURE.m
 
 There is no standalone PostgreSQL service to provision: PostgreSQL is the database engine included in Supabase. Browser production code calls Supabase Edge Functions only; Edge Functions perform privileged operations against the Supabase-managed database. The `postgres` npm development dependency is used solely to open concurrent connections to the local Supabase stack during allocation race tests and is never bundled into the application.
 
+For the recommendation on sharing infrastructure with the client's main system and possible future integration, see [backend topology](./docs/BACKEND.md#relationship-to-the-clients-main-system).
+Before launch, use the [production readiness checklist](./PRODUCTION_CHECKLIST.md).
+The pre-go-live demo payment and staff setup, and how to remove it, are in
+[DEMO_DEPLOYMENT.md](./DEMO_DEPLOYMENT.md).
+
 ## Run the complete local demo
 
 Requires Node 22 or newer.
@@ -25,11 +30,11 @@ The implemented demo flow is:
 
 1. Create separate staging and production Supabase projects.
 2. Link the intended project with the Supabase CLI and apply `supabase/migrations` plus the reviewed venue seed.
-3. Configure only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the frontend. Never expose the service-role key as a Vite variable.
+3. Configure only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the frontend. Use the project API URL (`https://<project-ref>.supabase.co`), not the dashboard URL. Never expose the service-role key as a Vite variable. Restart the Vite server after changing environment files.
 4. Deploy Edge Functions with their server-side Supabase environment.
 5. Keep `VITE_TEST_MODE=false` or unset. Vite refuses to create a production build if test mode is requested.
 
-The venue is rendered as a fully data-driven 900×400 SVG. Every visible seat block is its own accessible interactive element; there is no bitmap or separate transparent hit-target layer. Seat geometry is shared by test JSON and the Supabase seed. Inventory, pricing categories, and accessibility metadata remain provisional until the venue/organizer supplies and approves an authoritative seat list.
+The 900×400 SVG uses `data/seats_from_xlsx.json` for the demo inventory and fresh Supabase seed. Run `node scripts/generate-seat-seed.mjs` after changing that source. Sector L's unlabeled rows are numbered 1–4, sector M is split into M-left and M-right, and organizer-reserved seats remain visible but cannot be booked. Do not apply the fresh seed over an existing database with orders; migration of existing inventory requires a separate reviewed plan. Accessibility metadata still needs venue confirmation.
 
 ## Verification
 
@@ -45,6 +50,10 @@ SUPABASE_LOCAL_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres np
 ```
 
 The last command exercises actual concurrent database sessions: 20 contenders for one seat must yield exactly one order, and overlapping multi-seat requests must never partially allocate.
+To also test 20 concurrent requests through the local Edge Function, run
+`supabase functions serve reserve-seats` and set `SUPABASE_LOCAL_API_URL` to
+`http://127.0.0.1:54321` when running `npm run test:db`. Without that variable,
+the HTTP test is skipped.
 
 ## Current implementation boundary
 

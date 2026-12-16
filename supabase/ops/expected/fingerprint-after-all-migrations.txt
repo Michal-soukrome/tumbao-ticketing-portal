@@ -1,0 +1,317 @@
+column admin_audit_log.action text nullable=NO default=
+column admin_audit_log.admin_user_id uuid nullable=YES default=
+column admin_audit_log.created_at timestamptz nullable=NO default=now()
+column admin_audit_log.entity_id text nullable=YES default=
+column admin_audit_log.entity_type text nullable=NO default=
+column admin_audit_log.id int8 nullable=NO default=
+column admin_audit_log.metadata jsonb nullable=NO default='{}'::jsonb
+column admin_users.created_at timestamptz nullable=NO default=now()
+column admin_users.full_name text nullable=YES default=
+column admin_users.id uuid nullable=NO default=
+column admin_users.is_active bool nullable=NO default=true
+column admin_users.role admin_role nullable=NO default='ADMIN'::admin_role
+column app_flags.enabled bool nullable=NO default=false
+column app_flags.key text nullable=NO default=
+column app_flags.updated_at timestamptz nullable=NO default=now()
+column email_outbox.attempts int4 nullable=NO default=0
+column email_outbox.claim_token uuid nullable=YES default=
+column email_outbox.created_at timestamptz nullable=NO default=now()
+column email_outbox.dedupe_key text nullable=NO default=
+column email_outbox.id uuid nullable=NO default=gen_random_uuid()
+column email_outbox.kind text nullable=NO default=
+column email_outbox.last_error text nullable=YES default=
+column email_outbox.lease_expires_at timestamptz nullable=YES default=
+column email_outbox.locked_at timestamptz nullable=YES default=
+column email_outbox.next_attempt_at timestamptz nullable=NO default=now()
+column email_outbox.order_id uuid nullable=YES default=
+column email_outbox.payload jsonb nullable=NO default=
+column email_outbox.provider_message_id text nullable=YES default=
+column email_outbox.recipient text nullable=NO default=
+column email_outbox.send_generation int4 nullable=NO default=0
+column email_outbox.sent_at timestamptz nullable=YES default=
+column email_outbox.status outbox_status nullable=NO default='PENDING'::outbox_status
+column email_outbox.updated_at timestamptz nullable=NO default=now()
+column events.created_at timestamptz nullable=NO default=now()
+column events.event_date timestamptz nullable=NO default=
+column events.id uuid nullable=NO default=gen_random_uuid()
+column events.name text nullable=NO default=
+column events.sales_close_at timestamptz nullable=YES default=
+column events.sales_open_at timestamptz nullable=YES default=
+column events.timezone text nullable=NO default='Europe/Prague'::text
+column events.venue text nullable=NO default=
+column order_seats.currency bpchar nullable=NO default=
+column order_seats.order_id uuid nullable=NO default=
+column order_seats.price_category_name text nullable=NO default=
+column order_seats.price_minor int8 nullable=NO default=
+column order_seats.seat_id uuid nullable=NO default=
+column orders.access_token_hash text nullable=NO default=
+column orders.billing_address jsonb nullable=YES default=
+column orders.billing_company text nullable=YES default=
+column orders.billing_tax_id text nullable=YES default=
+column orders.cancelled_at timestamptz nullable=YES default=
+column orders.created_at timestamptz nullable=NO default=now()
+column orders.currency bpchar nullable=NO default=
+column orders.customer_email text nullable=YES default=
+column orders.customer_name text nullable=YES default=
+column orders.customer_phone text nullable=YES default=
+column orders.event_id uuid nullable=NO default=
+column orders.expires_at timestamptz nullable=NO default=
+column orders.id uuid nullable=NO default=gen_random_uuid()
+column orders.order_number text nullable=NO default=
+column orders.paid_at timestamptz nullable=YES default=
+column orders.session_id_hash text nullable=NO default=
+column orders.status order_status nullable=NO default='PENDING'::order_status
+column orders.total_minor int8 nullable=NO default=0
+column payment_attempts.amount_minor int8 nullable=NO default=
+column payment_attempts.created_at timestamptz nullable=NO default=now()
+column payment_attempts.currency bpchar nullable=NO default=
+column payment_attempts.failure_code text nullable=YES default=
+column payment_attempts.failure_message text nullable=YES default=
+column payment_attempts.id uuid nullable=NO default=gen_random_uuid()
+column payment_attempts.idempotency_key uuid nullable=NO default=gen_random_uuid()
+column payment_attempts.order_id uuid nullable=NO default=
+column payment_attempts.paid_at timestamptz nullable=YES default=
+column payment_attempts.provider text nullable=NO default=
+column payment_attempts.provider_ref text nullable=YES default=
+column payment_attempts.provider_status text nullable=YES default=
+column payment_attempts.redirect_url text nullable=YES default=
+column payment_attempts.status payment_status nullable=NO default='CREATED'::payment_status
+column payment_attempts.updated_at timestamptz nullable=NO default=now()
+column payment_events.id uuid nullable=NO default=gen_random_uuid()
+column payment_events.metadata jsonb nullable=NO default='{}'::jsonb
+column payment_events.payload_hash text nullable=NO default=
+column payment_events.payment_attempt_id uuid nullable=YES default=
+column payment_events.processed_at timestamptz nullable=YES default=
+column payment_events.provider text nullable=NO default=
+column payment_events.provider_event_id text nullable=NO default=
+column payment_events.received_at timestamptz nullable=NO default=now()
+column price_categories.currency bpchar nullable=NO default='CZK'::bpchar
+column price_categories.event_id uuid nullable=NO default=
+column price_categories.id uuid nullable=NO default=gen_random_uuid()
+column price_categories.name text nullable=NO default=
+column price_categories.price_minor int8 nullable=NO default=
+column price_categories.sort_order int4 nullable=NO default=0
+column refund_tickets.order_id uuid nullable=NO default=
+column refund_tickets.refund_id uuid nullable=NO default=
+column refund_tickets.ticket_id uuid nullable=NO default=
+column refunds.amount_minor int8 nullable=NO default=
+column refunds.completed_at timestamptz nullable=YES default=
+column refunds.created_at timestamptz nullable=NO default=now()
+column refunds.currency bpchar nullable=NO default=
+column refunds.id uuid nullable=NO default=gen_random_uuid()
+column refunds.order_id uuid nullable=NO default=
+column refunds.payment_attempt_id uuid nullable=YES default=
+column refunds.provider text nullable=NO default=
+column refunds.provider_ref text nullable=YES default=
+column refunds.reason text nullable=YES default=
+column refunds.requested_by uuid nullable=YES default=
+column refunds.status refund_status nullable=NO default='REQUESTED'::refund_status
+column refunds.updated_at timestamptz nullable=NO default=now()
+column seat_allocations.created_at timestamptz nullable=NO default=now()
+column seat_allocations.hold_expires_at timestamptz nullable=YES default=
+column seat_allocations.order_id uuid nullable=NO default=
+column seat_allocations.seat_id uuid nullable=NO default=
+column seat_allocations.status allocation_status nullable=NO default=
+column seat_allocations.updated_at timestamptz nullable=NO default=now()
+column seats.event_id uuid nullable=NO default=
+column seats.id uuid nullable=NO default=gen_random_uuid()
+column seats.is_accessible bool nullable=NO default=false
+column seats.is_active bool nullable=NO default=true
+column seats.is_organizer_reserved bool nullable=NO default=false
+column seats.pos_x numeric nullable=NO default=
+column seats.pos_y numeric nullable=NO default=
+column seats.price_category_id uuid nullable=NO default=
+column seats.rotation numeric nullable=NO default=0
+column seats.row_label text nullable=NO default=
+column seats.seat_number text nullable=NO default=
+column seats.section text nullable=NO default=
+column tickets.checked_in_at timestamptz nullable=YES default=
+column tickets.checked_in_by uuid nullable=YES default=
+column tickets.created_at timestamptz nullable=NO default=now()
+column tickets.id uuid nullable=NO default=gen_random_uuid()
+column tickets.order_id uuid nullable=NO default=
+column tickets.qr_token text nullable=NO default=
+column tickets.seat_id uuid nullable=NO default=
+column tickets.status ticket_status nullable=NO default='VALID'::ticket_status
+column tickets.ticket_code text nullable=NO default=
+column tickets.voided_at timestamptz nullable=YES default=
+constraint admin_audit_log admin_audit_log_admin_user_id_fkey FOREIGN KEY (admin_user_id) REFERENCES admin_users(id)
+constraint admin_audit_log admin_audit_log_pkey PRIMARY KEY (id)
+constraint admin_users admin_users_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
+constraint admin_users admin_users_pkey PRIMARY KEY (id)
+constraint app_flags app_flags_pkey PRIMARY KEY (key)
+constraint email_outbox email_outbox_attempts_check CHECK ((attempts >= 0))
+constraint email_outbox email_outbox_dedupe_key_key UNIQUE (dedupe_key)
+constraint email_outbox email_outbox_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id)
+constraint email_outbox email_outbox_pkey PRIMARY KEY (id)
+constraint email_outbox email_outbox_processing_has_lease CHECK (((status <> 'PROCESSING'::outbox_status) OR ((claim_token IS NOT NULL) AND (lease_expires_at IS NOT NULL))))
+constraint email_outbox email_outbox_send_generation_check CHECK ((send_generation >= 0))
+constraint email_outbox email_outbox_sent_has_timestamp CHECK (((status <> 'SENT'::outbox_status) OR (sent_at IS NOT NULL)))
+constraint events events_check CHECK (((sales_close_at IS NULL) OR (sales_open_at IS NULL) OR (sales_close_at > sales_open_at)))
+constraint events events_pkey PRIMARY KEY (id)
+constraint order_seats order_seats_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+constraint order_seats order_seats_pkey PRIMARY KEY (order_id, seat_id)
+constraint order_seats order_seats_price_minor_check CHECK ((price_minor >= 0))
+constraint order_seats order_seats_seat_id_fkey FOREIGN KEY (seat_id) REFERENCES seats(id)
+constraint orders orders_check CHECK ((expires_at > created_at))
+constraint orders orders_event_id_fkey FOREIGN KEY (event_id) REFERENCES events(id)
+constraint orders orders_order_number_key UNIQUE (order_number)
+constraint orders orders_pkey PRIMARY KEY (id)
+constraint orders orders_total_minor_check CHECK ((total_minor >= 0))
+constraint payment_attempts payment_attempts_amount_minor_check CHECK ((amount_minor >= 0))
+constraint payment_attempts payment_attempts_id_order_provider_unique UNIQUE (id, order_id, provider)
+constraint payment_attempts payment_attempts_idempotency_key_key UNIQUE (idempotency_key)
+constraint payment_attempts payment_attempts_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+constraint payment_attempts payment_attempts_pkey PRIMARY KEY (id)
+constraint payment_attempts payment_attempts_provider_slug CHECK ((provider ~ '^[a-z][a-z0-9_]{1,31}$'::text))
+constraint payment_events payment_events_payment_attempt_id_fkey FOREIGN KEY (payment_attempt_id) REFERENCES payment_attempts(id)
+constraint payment_events payment_events_pkey PRIMARY KEY (id)
+constraint payment_events payment_events_provider_provider_event_id_key UNIQUE (provider, provider_event_id)
+constraint price_categories price_categories_event_id_fkey FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+constraint price_categories price_categories_event_id_name_key UNIQUE (event_id, name)
+constraint price_categories price_categories_pkey PRIMARY KEY (id)
+constraint price_categories price_categories_price_minor_check CHECK ((price_minor >= 0))
+constraint refund_tickets refund_tickets_pkey PRIMARY KEY (refund_id, ticket_id)
+constraint refund_tickets refund_tickets_refund_id_order_id_fkey FOREIGN KEY (refund_id, order_id) REFERENCES refunds(id, order_id)
+constraint refund_tickets refund_tickets_ticket_id_order_id_fkey FOREIGN KEY (ticket_id, order_id) REFERENCES tickets(id, order_id)
+constraint refunds refunds_amount_minor_check CHECK ((amount_minor >= 0))
+constraint refunds refunds_id_order_id_unique UNIQUE (id, order_id)
+constraint refunds refunds_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id)
+constraint refunds refunds_payment_attempt_id_fkey FOREIGN KEY (payment_attempt_id) REFERENCES payment_attempts(id)
+constraint refunds refunds_payment_order_provider_fk FOREIGN KEY (payment_attempt_id, order_id, provider) REFERENCES payment_attempts(id, order_id, provider)
+constraint refunds refunds_pkey PRIMARY KEY (id)
+constraint refunds refunds_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES admin_users(id)
+constraint seat_allocations seat_allocations_check CHECK ((((status = 'HELD'::allocation_status) AND (hold_expires_at IS NOT NULL)) OR ((status = 'SOLD'::allocation_status) AND (hold_expires_at IS NULL))))
+constraint seat_allocations seat_allocations_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+constraint seat_allocations seat_allocations_pkey PRIMARY KEY (seat_id)
+constraint seat_allocations seat_allocations_seat_id_fkey FOREIGN KEY (seat_id) REFERENCES seats(id) ON DELETE CASCADE
+constraint seats organizer_reserved_not_active CHECK (((NOT is_organizer_reserved) OR (NOT is_active)))
+constraint seats seats_event_id_fkey FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+constraint seats seats_event_id_section_row_label_seat_number_key UNIQUE (event_id, section, row_label, seat_number)
+constraint seats seats_pkey PRIMARY KEY (id)
+constraint seats seats_price_category_id_fkey FOREIGN KEY (price_category_id) REFERENCES price_categories(id)
+constraint tickets tickets_check CHECK ((((status = 'CHECKED_IN'::ticket_status) AND (checked_in_at IS NOT NULL)) OR (status <> 'CHECKED_IN'::ticket_status)))
+constraint tickets tickets_check1 CHECK ((((status = 'VOID'::ticket_status) AND (voided_at IS NOT NULL)) OR (status <> 'VOID'::ticket_status)))
+constraint tickets tickets_checked_in_by_fkey FOREIGN KEY (checked_in_by) REFERENCES admin_users(id)
+constraint tickets tickets_id_order_id_unique UNIQUE (id, order_id)
+constraint tickets tickets_order_id_fkey FOREIGN KEY (order_id) REFERENCES orders(id)
+constraint tickets tickets_pkey PRIMARY KEY (id)
+constraint tickets tickets_qr_token_key UNIQUE (qr_token)
+constraint tickets tickets_seat_id_fkey FOREIGN KEY (seat_id) REFERENCES seats(id)
+constraint tickets tickets_ticket_code_key UNIQUE (ticket_code)
+enum admin_role ADMIN,SCANNER
+enum allocation_status HELD,SOLD
+enum order_status PENDING,PAID,EXPIRED,CANCELLED,RECONCILIATION_REQUIRED
+enum outbox_status PENDING,PROCESSING,SENT,FAILED,DEAD,CANCELLED
+enum payment_status CREATED,PENDING,PAID,FAILED,CANCELLED,RECONCILIATION_REQUIRED
+enum refund_status REQUESTED,PENDING,SUCCEEDED,FAILED
+enum ticket_status VALID,CHECKED_IN,VOID
+execute public.attach_provider_session(p_payment_attempt_id uuid, p_provider text, p_provider_ref text, p_redirect_url text, p_provider_status text) service_role
+execute public.cancel_email_outbox(p_id uuid, p_claim_token uuid, p_reason text) service_role
+execute public.cancel_pending_order(p_order_id uuid, p_access_token_hash text) service_role
+execute public.claim_email_outbox(p_limit integer, p_lease_seconds integer, p_max_attempts integer) service_role
+execute public.complete_email_outbox(p_id uuid, p_claim_token uuid, p_provider_message_id text) service_role
+execute public.create_payment_attempt(p_order_id uuid, p_access_token_hash text, p_provider text) service_role
+execute public.demo_fake_pay(p_order_id uuid, p_access_token_hash text) service_role
+execute public.demo_payments_enabled() service_role
+execute public.email_outbox_health() service_role
+execute public.events_default_sales_close() PUBLIC
+execute public.events_default_sales_close() anon
+execute public.events_default_sales_close() authenticated
+execute public.events_default_sales_close() service_role
+execute public.expire_stale_orders() service_role
+execute public.fail_email_outbox(p_id uuid, p_claim_token uuid, p_error text, p_retryable boolean, p_definitive boolean, p_max_attempts integer) service_role
+execute public.finalize_payment(p_payment_attempt_id uuid, p_provider text, p_provider_ref text, p_provider_event_id text, p_verified_amount_minor bigint, p_verified_currency text, p_payload_hash text, p_paid_at timestamp with time zone, p_metadata jsonb) service_role
+execute public.get_payment_attempt(p_payment_attempt_id uuid) service_role
+execute public.get_payment_checkout_context(p_payment_attempt_id uuid) service_role
+execute public.get_public_seat_availability(p_event_id uuid) service_role
+execute public.get_public_seat_map(p_event_id uuid) service_role
+execute public.list_stale_payment_sessions(p_provider text, p_limit integer) service_role
+execute public.mark_payment_attempt_failed(p_payment_attempt_id uuid, p_provider text, p_status text, p_failure_code text, p_failure_message text) service_role
+execute public.record_payment_anomaly(p_provider text, p_provider_ref text, p_reason text, p_details jsonb) service_role
+execute public.reserve_seats(p_event_id uuid, p_seat_ids uuid[], p_session_id_hash text, p_access_token_hash text) service_role
+execute public.reserve_seats(p_event_id uuid, p_seat_ids uuid[], p_session_id_hash text, p_access_token_hash text, p_previous_order_id uuid, p_previous_access_token_hash text) service_role
+function public.attach_provider_session(p_payment_attempt_id uuid, p_provider text, p_provider_ref text, p_redirect_url text, p_provider_status text) md5=d70d35893c66e906a975da047b85a2c2
+function public.cancel_email_outbox(p_id uuid, p_claim_token uuid, p_reason text) md5=a526cdb257cc1b4346a4d2443d50413d
+function public.cancel_pending_order(p_order_id uuid, p_access_token_hash text) md5=5fdc78de6c4f989243abb4566ebae5dd
+function public.claim_email_outbox(p_limit integer, p_lease_seconds integer, p_max_attempts integer) md5=d127befaa89446bfb28a884a8f3acb5f
+function public.complete_email_outbox(p_id uuid, p_claim_token uuid, p_provider_message_id text) md5=d011117fa5b9d7b9d1cfb34658af05e8
+function public.create_payment_attempt(p_order_id uuid, p_access_token_hash text, p_provider text) md5=1a3c28451d6994ba8305d2f3d6be0ce1
+function public.demo_fake_pay(p_order_id uuid, p_access_token_hash text) md5=abdbce186be609d0dbd99f924a1d90c5
+function public.demo_payments_enabled() md5=483a9b2eafbf4b29627ce0d3a749efd0
+function public.email_outbox_health() md5=1fc7c6b227f47bd7f7e3a798bff909fc
+function public.events_default_sales_close() md5=a5d155724556d20c1a05dd35c13bd7a2
+function public.expire_stale_orders() md5=2e65d5808e226b300634dd82bd696e21
+function public.fail_email_outbox(p_id uuid, p_claim_token uuid, p_error text, p_retryable boolean, p_definitive boolean, p_max_attempts integer) md5=488e06d95bccd83c257b633ad283b047
+function public.finalize_payment(p_payment_attempt_id uuid, p_provider text, p_provider_ref text, p_provider_event_id text, p_verified_amount_minor bigint, p_verified_currency text, p_payload_hash text, p_paid_at timestamp with time zone, p_metadata jsonb) md5=fa09272fac0d745c853f885e4468381f
+function public.generate_qr_token() md5=f4caeb45b8335795609e2fb5c3d889bd
+function public.generate_ticket_code() md5=e1c5664a51933afe33058d77aef0d4da
+function public.get_payment_attempt(p_payment_attempt_id uuid) md5=4c7803c39963a9031b6dded53ee192a9
+function public.get_payment_checkout_context(p_payment_attempt_id uuid) md5=902c49c3d70ec773e6c4bff8cd57a095
+function public.get_public_seat_availability(p_event_id uuid) md5=1ce572de5f96130a0c2573c8192b7919
+function public.get_public_seat_map(p_event_id uuid) md5=0993e834f7304e7945408c32e7ae2bbf
+function public.list_stale_payment_sessions(p_provider text, p_limit integer) md5=27851a6eea87d1ac5bed7e2608f5ca9a
+function public.mark_payment_attempt_failed(p_payment_attempt_id uuid, p_provider text, p_status text, p_failure_code text, p_failure_message text) md5=094f9371f7221aa0ade0961d2497e6b3
+function public.record_payment_anomaly(p_provider text, p_provider_ref text, p_reason text, p_details jsonb) md5=ae2e502ba5efb196f10dda3ef60a2bf5
+function public.reserve_seats(p_event_id uuid, p_seat_ids uuid[], p_session_id_hash text, p_access_token_hash text) md5=debb00abb035ab666d805d5fc6981636
+function public.reserve_seats(p_event_id uuid, p_seat_ids uuid[], p_session_id_hash text, p_access_token_hash text, p_previous_order_id uuid, p_previous_access_token_hash text) md5=2199bbb1976e7906ebffa47dc338d37c
+index admin_audit_log_pkey CREATE UNIQUE INDEX admin_audit_log_pkey ON public.admin_audit_log USING btree (id)
+index admin_users_pkey CREATE UNIQUE INDEX admin_users_pkey ON public.admin_users USING btree (id)
+index app_flags_pkey CREATE UNIQUE INDEX app_flags_pkey ON public.app_flags USING btree (key)
+index email_outbox_dedupe_key_key CREATE UNIQUE INDEX email_outbox_dedupe_key_key ON public.email_outbox USING btree (dedupe_key)
+index email_outbox_pkey CREATE UNIQUE INDEX email_outbox_pkey ON public.email_outbox USING btree (id)
+index events_pkey CREATE UNIQUE INDEX events_pkey ON public.events USING btree (id)
+index idx_allocations_expiry CREATE INDEX idx_allocations_expiry ON public.seat_allocations USING btree (hold_expires_at) WHERE (status = 'HELD'::allocation_status)
+index idx_allocations_order CREATE INDEX idx_allocations_order ON public.seat_allocations USING btree (order_id)
+index idx_audit_entity CREATE INDEX idx_audit_entity ON public.admin_audit_log USING btree (entity_type, entity_id, created_at DESC)
+index idx_order_seats_seat CREATE INDEX idx_order_seats_seat ON public.order_seats USING btree (seat_id)
+index idx_orders_customer_email CREATE INDEX idx_orders_customer_email ON public.orders USING btree (lower(customer_email))
+index idx_orders_status_expiry CREATE INDEX idx_orders_status_expiry ON public.orders USING btree (status, expires_at)
+index idx_outbox_dead CREATE INDEX idx_outbox_dead ON public.email_outbox USING btree (updated_at) WHERE (status = 'DEAD'::outbox_status)
+index idx_outbox_lease CREATE INDEX idx_outbox_lease ON public.email_outbox USING btree (lease_expires_at) WHERE (status = 'PROCESSING'::outbox_status)
+index idx_outbox_ready CREATE INDEX idx_outbox_ready ON public.email_outbox USING btree (status, next_attempt_at) WHERE (status = ANY (ARRAY['PENDING'::outbox_status, 'FAILED'::outbox_status]))
+index idx_payment_attempts_order CREATE INDEX idx_payment_attempts_order ON public.payment_attempts USING btree (order_id)
+index idx_refund_tickets_ticket CREATE INDEX idx_refund_tickets_ticket ON public.refund_tickets USING btree (ticket_id)
+index idx_refunds_order CREATE INDEX idx_refunds_order ON public.refunds USING btree (order_id)
+index idx_seats_event CREATE INDEX idx_seats_event ON public.seats USING btree (event_id)
+index idx_seats_price_category CREATE INDEX idx_seats_price_category ON public.seats USING btree (price_category_id)
+index idx_tickets_order CREATE INDEX idx_tickets_order ON public.tickets USING btree (order_id)
+index order_seats_pkey CREATE UNIQUE INDEX order_seats_pkey ON public.order_seats USING btree (order_id, seat_id)
+index orders_order_number_key CREATE UNIQUE INDEX orders_order_number_key ON public.orders USING btree (order_number)
+index orders_pkey CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)
+index payment_attempts_id_order_provider_unique CREATE UNIQUE INDEX payment_attempts_id_order_provider_unique ON public.payment_attempts USING btree (id, order_id, provider)
+index payment_attempts_idempotency_key_key CREATE UNIQUE INDEX payment_attempts_idempotency_key_key ON public.payment_attempts USING btree (idempotency_key)
+index payment_attempts_pkey CREATE UNIQUE INDEX payment_attempts_pkey ON public.payment_attempts USING btree (id)
+index payment_events_pkey CREATE UNIQUE INDEX payment_events_pkey ON public.payment_events USING btree (id)
+index payment_events_provider_provider_event_id_key CREATE UNIQUE INDEX payment_events_provider_provider_event_id_key ON public.payment_events USING btree (provider, provider_event_id)
+index price_categories_event_id_name_key CREATE UNIQUE INDEX price_categories_event_id_name_key ON public.price_categories USING btree (event_id, name)
+index price_categories_pkey CREATE UNIQUE INDEX price_categories_pkey ON public.price_categories USING btree (id)
+index refund_tickets_pkey CREATE UNIQUE INDEX refund_tickets_pkey ON public.refund_tickets USING btree (refund_id, ticket_id)
+index refunds_id_order_id_unique CREATE UNIQUE INDEX refunds_id_order_id_unique ON public.refunds USING btree (id, order_id)
+index refunds_pkey CREATE UNIQUE INDEX refunds_pkey ON public.refunds USING btree (id)
+index seat_allocations_pkey CREATE UNIQUE INDEX seat_allocations_pkey ON public.seat_allocations USING btree (seat_id)
+index seats_event_id_section_row_label_seat_number_key CREATE UNIQUE INDEX seats_event_id_section_row_label_seat_number_key ON public.seats USING btree (event_id, section, row_label, seat_number)
+index seats_pkey CREATE UNIQUE INDEX seats_pkey ON public.seats USING btree (id)
+index tickets_id_order_id_unique CREATE UNIQUE INDEX tickets_id_order_id_unique ON public.tickets USING btree (id, order_id)
+index tickets_pkey CREATE UNIQUE INDEX tickets_pkey ON public.tickets USING btree (id)
+index tickets_qr_token_key CREATE UNIQUE INDEX tickets_qr_token_key ON public.tickets USING btree (qr_token)
+index tickets_ticket_code_key CREATE UNIQUE INDEX tickets_ticket_code_key ON public.tickets USING btree (ticket_code)
+index uq_active_ticket_per_seat CREATE UNIQUE INDEX uq_active_ticket_per_seat ON public.tickets USING btree (seat_id) WHERE (status = ANY (ARRAY['VALID'::ticket_status, 'CHECKED_IN'::ticket_status]))
+index uq_payment_provider_ref CREATE UNIQUE INDEX uq_payment_provider_ref ON public.payment_attempts USING btree (provider, provider_ref) WHERE (provider_ref IS NOT NULL)
+index uq_refunds_auto_per_attempt CREATE UNIQUE INDEX uq_refunds_auto_per_attempt ON public.refunds USING btree (payment_attempt_id) WHERE ((requested_by IS NULL) AND (reason ~~ 'AUTO\_%'::text))
+rls admin_audit_log enabled=true
+rls admin_users enabled=true
+rls app_flags enabled=true
+rls email_outbox enabled=true
+rls events enabled=true
+rls order_seats enabled=true
+rls orders enabled=true
+rls payment_attempts enabled=true
+rls payment_events enabled=true
+rls price_categories enabled=true
+rls refund_tickets enabled=true
+rls refunds enabled=true
+rls seat_allocations enabled=true
+rls seats enabled=true
+rls tickets enabled=true
+trigger events events_default_sales_close
