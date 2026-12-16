@@ -246,3 +246,18 @@ test("cancelling the order from checkout asks first, then clears the map and sho
   await expect(page.locator(`[data-seat-id="${seatId}"]`)).toHaveAttribute("aria-pressed", "false");
   expect(await page.evaluate(() => sessionStorage.getItem("tumbao:active-order"))).toBeNull();
 });
+
+test("a notice about a cancelled order does not follow the customer into a later purchase", async ({ page }) => {
+  await reserveSeat(page);
+  await page.getByTestId("cancel-order").click();
+  await page.getByTestId("confirm-dialog-confirm").click();
+  await expect(page.getByTestId("flash-notice")).toBeVisible(); // shown on the map, not dismissed
+
+  await reserveSeat(page); // a new reservation starts: the old notice is obsolete
+  await expect(page.getByTestId("flash-notice")).toHaveCount(0);
+  await page.getByLabel("Celé jméno").fill("Test Guest");
+  await page.getByLabel("E-mail").fill("guest@example.test");
+  await page.getByRole("button", { name: /Zaplatit/ }).click();
+  await expect(page).toHaveURL(/\/order\//);
+  await expect(page.getByTestId("flash-notice")).toHaveCount(0);
+});

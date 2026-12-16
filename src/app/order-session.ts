@@ -9,6 +9,7 @@ const seatChangeTokenKey = 'tumbao:seat-change-token'
 export const ACTIVE_ORDER_CHANGED_EVENT = 'tumbao:active-order-changed'
 
 export function rememberOrder(credentials: OrderCredentials) {
+  clearFlashNotice() // a notice about an earlier, ended reservation is stale once a new one starts
   sessionStorage.setItem(key(credentials.orderId), credentials.accessToken)
   sessionStorage.setItem(activeOrderKey, credentials.orderId)
   sessionStorage.setItem(activeOrderMigrationKey, 'true')
