@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Clock3, Download, Printer } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
+import { currentEvent, trackPurchase } from "../analytics/analytics";
 import { clearActiveOrder, getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
 import { Badge, Button, Card, EmptyState, Notice } from "../components/ui";
@@ -34,6 +35,13 @@ export function OrderPage({ orderId }: { orderId: string }) {
   useEffect(() => {
     if (isPaid) clearActiveOrder(orderId);
   }, [isPaid, orderId]);
+  // GA4 purchase: only once the backend itself reports PAID (never from the return URL), once per order number.
+  const paidOrder = order.data?.status === "PAID" ? order.data : null;
+  useEffect(() => {
+    if (!paidOrder) return;
+    const event = currentEvent(); // remembered by the map page in this tab; no extra request
+    trackPurchase(paidOrder, event.id, event.name);
+  }, [paidOrder]);
   if (!credentials)
     return (
       <div className=" px-4 py-8">

@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ fetchGateStatus: vi.fn(), submitPrelaunchPassword: vi.fn(), clearPrelaunchToken: vi.fn() }))
+const analytics = vi.hoisted(() => ({ releaseAnalytics: vi.fn() }))
+vi.mock('../../src/analytics/analytics', () => analytics)
 vi.mock('../../src/app/prelaunch', () => {
   class PrelaunchError extends Error { constructor(readonly code: string, message: string) { super(message) } }
   return { ...mocks, PrelaunchError }
@@ -54,4 +56,15 @@ it('is skipped in test mode', () => {
   render(createElement(PrelaunchGate, { skip: true }, createElement('div', null, 'APP CONTENT')))
   expect(screen.getByText('APP CONTENT')).toBeTruthy()
   expect(mocks.fetchGateStatus).not.toHaveBeenCalled()
+})
+it('releases analytics only when the gate is off (production traffic), never while it is on', async () => {
+  mocks.fetchGateStatus.mockResolvedValue({ enabled: true, valid: true })
+  render(app())
+  await screen.findByText('APP CONTENT')
+  expect(analytics.releaseAnalytics).not.toHaveBeenCalled()
+  cleanup()
+  mocks.fetchGateStatus.mockResolvedValue({ enabled: false, valid: true })
+  render(app())
+  await screen.findByText('APP CONTENT')
+  expect(analytics.releaseAnalytics).toHaveBeenCalledTimes(1)
 })

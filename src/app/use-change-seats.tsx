@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../components/confirm-dialog";
+import { trackReservationCancelled } from "../analytics/analytics";
 import { AppError } from "../domain/models";
 import { clearActiveOrder, clearSeatChangeContinuation, rememberSeatChange, setFlashNotice } from "./order-session";
 import { useRuntime } from "./runtime-context";
@@ -62,6 +63,7 @@ export function useChangeSeats() {
           onSuccess: (...args) => {
             // Changing seats continues the same hold window (the server keeps the old deadline);
             // abandoning the order starts from scratch: a later reservation gets a fresh hold.
+            trackReservationCancelled(mode === "cancel" ? "customer_cancel" : "seat_change", 1);
             if (mode === "cancel") {
               clearSeatChangeContinuation();
               setFlashNotice("cancelled");

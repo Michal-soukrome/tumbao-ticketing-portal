@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type PropsWithChildren } from 'react'
+import { releaseAnalytics } from '../analytics/analytics'
 import { clearPrelaunchToken, fetchGateStatus, PrelaunchError, submitPrelaunchPassword } from '../app/prelaunch'
 import { Button, Card, Input, Notice } from './ui'
 
@@ -14,7 +15,11 @@ export function PrelaunchGate({ children, skip = false }: PropsWithChildren<{ sk
     if (skip) return
     let active = true
     fetchGateStatus()
-      .then((status) => { if (active) setState(status.enabled && !status.valid ? 'locked' : 'open') })
+      .then((status) => {
+        // Pre-launch / sandbox traffic (gate on) is never reported; the gate switching off marks real traffic.
+        if (!status.enabled) releaseAnalytics()
+        if (active) setState(status.enabled && !status.valid ? 'locked' : 'open')
+      })
       .catch(() => { if (active) setState('open') })
     return () => { active = false }
   }, [skip])

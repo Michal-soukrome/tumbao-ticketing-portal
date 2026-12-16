@@ -5,6 +5,12 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { CreditCard, LockKeyhole } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import {
+  currentEvent,
+  trackAddPaymentInfo,
+  trackCheckoutError,
+  trackPaymentIncomplete,
+} from "../analytics/analytics";
 import { getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
 import { cancelErrorMessage, useChangeSeats } from "../app/use-change-seats";
@@ -83,10 +89,20 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
       return service.startPayment(credentials);
     },
     onSuccess: async (result) => {
-      if (result.kind === "redirect") window.location.assign(result.url);
+      if (result.kind === "redirect") {
+        if (order.data) {
+          const event = currentEvent();
+          trackAddPaymentInfo(event.id, event.name, order.data.seats);
+        }
+        window.location.assign(result.url);
+      }
       else await navigate({ to: "/order/$orderId", params: { orderId } });
     },
+    onError: (error) => trackCheckoutError("payment", error instanceof AppError ? error.code : undefined),
   });
+  useEffect(() => {
+    if (returnedUnpaid && order.data?.status === "PENDING") trackPaymentIncomplete(orderId);
+  }, [returnedUnpaid, order.data?.status, orderId]);
 
   if (!credentials)
     return (

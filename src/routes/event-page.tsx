@@ -10,6 +10,14 @@ import {
   rememberOrder,
 } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
+import {
+  trackBeginCheckout,
+  trackCheckoutError,
+  trackReservationConflict,
+  trackSeatRemoved,
+  trackSeatSelected,
+  trackViewItem,
+} from "../analytics/analytics";
 import { cancelErrorMessage, useChangeSeats } from "../app/use-change-seats";
 import {
   AppError,
@@ -203,6 +211,7 @@ export function EventPage() {
         getSeatChangeContinuation() ?? undefined,
       ),
     onSuccess: async (reservation) => {
+      trackBeginCheckout(seatMap.data!.event.id, seatMap.data!.event.name, reservation.seats);
       clearSeatChangeContinuation();
       rememberOrder({
         orderId: reservation.orderId,
@@ -215,11 +224,19 @@ export function EventPage() {
       });
     },
     onError: (error) => {
+      if (error instanceof AppError && error.code === "SEAT_UNAVAILABLE")
+        trackReservationConflict(seatMap.data!.event.id, selected.size);
+      else trackCheckoutError("reserve", error instanceof AppError ? error.code : undefined);
       if (error instanceof AppError && error.code === "HOLD_WINDOW_EXPIRED")
         clearSeatChangeContinuation();
       void queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
     },
   });
+
+  const viewedEvent = seatMap.data?.event;
+  useEffect(() => {
+    if (viewedEvent) trackViewItem(viewedEvent.id, viewedEvent.name);
+  }, [viewedEvent]);
 
   const changeSeats = useChangeSeats();
   const changeHeldSeats = () => {
@@ -233,6 +250,9 @@ export function EventPage() {
 
   const toggle = (seat: SeatDto) => {
     if (heldOrder) return;
+    // Tracked outside the state updater, which React may run twice.
+    if (selected.has(seat.id)) trackSeatRemoved(seatMap.data!.event.id, seat, selected.size - 1);
+    else if (selected.size < 10) trackSeatSelected(seatMap.data!.event.id, seat, selected.size + 1);
     setSelected((current) => {
       const next = new Set(current);
 

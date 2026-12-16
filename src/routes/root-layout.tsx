@@ -1,4 +1,4 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
   Menu,
@@ -21,6 +21,7 @@ import {
   getFlashNotice,
   setFlashNotice,
 } from "../app/order-session";
+import { CONSENT_EVENT, trackPageView, trackReservationExpired } from "../analytics/analytics";
 import { useRuntime } from "../app/runtime-context";
 import { HoldCountdown } from "../components/hold-countdown";
 import { TestModeBanner } from "../components/test-mode-banner";
@@ -82,7 +83,10 @@ export function RootLayout() {
     if (!activeCredentials || activeOrder.isPending) return;
     if (activeOrder.isError || activeOrder.data?.status !== "PENDING") {
       // The hold ended without a purchase: tell the customer once, then forget the stale order.
-      if (activeOrder.data?.status === "EXPIRED") setFlashNotice("expired");
+      if (activeOrder.data?.status === "EXPIRED") {
+        setFlashNotice("expired");
+        trackReservationExpired(activeOrder.data.id, activeOrder.data.seats.length);
+      }
       clearActiveOrder(activeCredentials.orderId);
       setActiveCredentials(null);
     }
@@ -94,6 +98,15 @@ export function RootLayout() {
   ]);
   const heldOrder =
     activeOrder.data?.status === "PENDING" ? activeOrder.data : null;
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [consentTick, setConsentTick] = useState(0);
+  useEffect(() => {
+    const onConsent = () => setConsentTick((tick) => tick + 1);
+    window.addEventListener(CONSENT_EVENT, onConsent);
+    return () => window.removeEventListener(CONSENT_EVENT, onConsent);
+  }, []);
+  // SPA page view; re-sent once when consent is granted so the first page is not lost. Staff pages are skipped.
+  useEffect(() => { trackPageView(pathname); }, [pathname, consentTick]);
   const [flash, setFlash] = useState(getFlashNotice);
   useEffect(() => {
     const refresh = () => setFlash(getFlashNotice());
