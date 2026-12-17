@@ -47,7 +47,8 @@ alter default privileges in schema public grant all on sequences to anon, authen
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
-const pg = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "postgres", port, persistent: false, onLog: () => {}, onError: () => {} });
+// 100 independent customer connections (reservation load tests) plus the shared pool need more than the default 100.
+const pg = new EmbeddedPostgres({ databaseDir: dataDir, user: "postgres", password: "postgres", port, persistent: false, postgresFlags: ["-c", "max_connections=300"], onLog: () => {}, onError: () => {} });
 let exitCode = 1;
 try {
   await pg.initialise();

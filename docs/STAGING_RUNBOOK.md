@@ -94,6 +94,45 @@ Findings from this work (behaviour as implemented, not changed):
 
 Local test results after this work (PostgreSQL 17.12, 16 Dec 2026 + 1 session): database suite **135 passed, 1 skipped, 0 failed** (the 2 Windows CRLF failures were fixed by normalising line endings in the `read()` helper of `ops-scripts.test.ts`); unit suite **86 passed**; `tsc -b` clean; eslint clean on the two edited files.
 
+### Reservation concurrency and load (LOCAL DATABASE ONLY, 17 Dec 2026)
+
+**Evidence class: local database concurrency.** One throw-away PostgreSQL 17.12 on the developer machine (`max_connections=300`), the real SQL functions
+(`reserve_seats`, `finalize_payment`, `expire_stale_orders`), **one separate connection and backend process per simulated customer** (the test asserts the
+backend PIDs are distinct), all calls released together by a barrier. No Supabase pooler, Edge Function, HTTP, Stripe or Resend is involved, so these numbers say
+**nothing about hosted capacity** (pooler limits, cold starts, network latency, function concurrency). Hosted capacity is untested and no hosted load test was run.
+Test file: `tests/database/reservation-load.test.ts` (existing helpers from `support.ts`; the older `reservation-concurrency.test.ts` is unchanged). Re-run:
+`npm run test:db:embedded`; each scenario prints a `LOADREPORT {json}` line.
+
+| Scenario | Customers | Successes | Business conflicts (`SEAT_UNAVAILABLE`) | Unexpected errors / deadlocks | Total | p50 | p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Same seat | 5 | 1 | 4 | 0 | 95 ms | 76 ms | 94 ms |
+| Same seat | 100 | 1 | 99 | 0 | 1060 ms | 630 ms | 1021 ms |
+| Distinct seats | 50 | 50 | 0 | 0 | 268 ms | 220 ms | 265 ms |
+| Overlapping groups of 2-4 seats in mixed order (8 rounds x 40, 12 seats) | 320 calls | 30 winners | 290 | 0 | 3309 ms (sum of rounds) | 223 ms | 413 ms |
+| Stale-hold reclaim by 4 reservations vs 2 sweepers (60 rounds) | 360 calls | 216 | 144 | 0 | 4481 ms (sum) | 47 ms | 84 ms |
+| Expiry sweep + late verified payment + 8 rivals for one seat (40 rounds; payer first in half the rounds) | 400 calls | 116 | 284 | 0 | 7869 ms (sum) | 122 ms | 219 ms |
+
+Figures are from one representative run; repeat runs differ by 10-25 % (the 100-customer case measured 1060-1296 ms total). Latency is per call, measured from the
+barrier release, so it includes queueing behind the seat lock: it is serialisation delay, not a per-call cost.
+
+Verified after every scenario: no seat owned twice (primary key plus an explicit check), no seat with two active tickets, every order holds **all** of its seats or none (no partial
+reservation), a failed reservation leaves no order behind, winners of overlapping groups are pairwise disjoint and hold exactly what they asked for, order numbers stay
+unique under contention. Expiry/payment/rival race: in 40 rounds the payment won 4 and a rival won 36 (both branches exercised); when the payment won, every rival
+lost and exactly one ticket and one outbox job exist; when a rival won, the payer got `RECONCILIATION_REQUIRED/SEAT_CONFLICT`, one `AUTO_SEAT_CONFLICT` refund request, no ticket,
+no outbox job. Only `SEAT_UNAVAILABLE` was ever returned as a failure.
+
+**Open finding (not reproduced, no code changed):** during one of the full-suite runs the older test `payment-finalization.test.ts` "lock ordering under mixed
+concurrent load" failed once with `deadlock detected (40P01)`, raised inside `reserve_seats` at its stale-hold `DELETE FROM seat_allocations WHERE seat_id = any(...)`.
+That statement cannot be ordered, so it locks rows in physical scan order, while `expire_stale_orders` and `cancel_pending_order` lock allocation rows in ascending `seat_id`
+(a plausible, **unconfirmed** cause; `finalize_payment` has the same kind of unordered `DELETE` for foreign expired holds). It passed in 5 consecutive full-suite
+runs afterwards and in about 1,950 targeted rounds with 7-21 simultaneous independent backends (descending-order owners, extra background orders), so the rate is low and
+the second participant was never identified. A speculative migration was **not** added: it would change the function fingerprint and need its own gated deployment.
+Candidate fix if it recurs: in `reserve_seats` and `finalize_payment`, take `SELECT ... FROM seat_allocations WHERE <same predicate> ORDER BY seat_id FOR UPDATE`
+before the `DELETE`. Customer impact if it happens: that one reservation or webhook call fails with a database error and is retried (webhook) or reported (reservation); no
+partial state is committed. Owner decision needed: accept as is for the pre-launch phase, or schedule the ordered-lock migration.
+
+Harness change: `scripts/embedded-test-db.mjs` now starts the throw-away server with `max_connections=300` (the default 100 cannot hold 100 independent customers plus the shared test pool).
+
 ### Remaining tasks for the next session (each remote change needs the owner's explicit approval)
 
 1. Confirm in the Stripe sandbox dashboard that the sessions of orders 00041 and 00045 show as expired.
