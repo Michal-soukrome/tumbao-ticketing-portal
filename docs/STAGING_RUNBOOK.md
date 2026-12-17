@@ -129,7 +129,17 @@ runs afterwards and in about 1,950 targeted rounds with 7-21 simultaneous indepe
 the second participant was never identified. A speculative migration was **not** added: it would change the function fingerprint and need its own gated deployment.
 Candidate fix if it recurs: in `reserve_seats` and `finalize_payment`, take `SELECT ... FROM seat_allocations WHERE <same predicate> ORDER BY seat_id FOR UPDATE`
 before the `DELETE`. Customer impact if it happens: that one reservation or webhook call fails with a database error and is retried (webhook) or reported (reservation); no
-partial state is committed. Owner decision needed: accept as is for the pre-launch phase, or schedule the ordered-lock migration.
+partial state is committed. **Owner decision (17 Dec 2026): accepted as a residual risk; the ordered-lock migration is deliberately NOT implemented.**
+
+**Recovery check (code reading only, nothing executed, no hosted behaviour verified).** How a `40P01` is handled:
+
+| Path | What happens | Safe to retry? |
+| --- | --- | --- |
+| `reserve_seats` (`reserve-seats` function) | The error text matches none of the known business codes, so the function rethrows and answers HTTP 500 `INTERNAL_ERROR` (logged as `reserve-seats-failed`). The function is one transaction: nothing is committed, no order or hold remains. | Yes. The customer sees a generic error and must press reserve again; there is no automatic retry. |
+| `finalize_payment` via `stripe-webhook` | The RPC error is not a contract code, so `finalizeVerifiedPayment` throws `PaymentTransientError` and the webhook answers **503**, which makes Stripe redeliver. The whole function (including the `payment_events` row) is one transaction and rolled back, so the redelivery is processed as a first delivery. Idempotency of redeliveries is covered by the existing tests (same event id, new event id, 20 concurrent deliveries). | Yes. |
+| `finalize_payment` via `reap-stripe-sessions` | Caught per session (`failed` counter, logged `stripe-reap-failed`); the attempt stays `CREATED`/`PENDING`, so the next 30 s cron run picks it up again once the order is no longer a live `PENDING` hold. | Yes. |
+
+Net effect of a deadlock on a paid customer: the order stays `PENDING` ("processing") until Stripe redelivers or, at the latest, until the hold lapses (about 10 minutes) and the reaper settles the paid session as a late payment (honoured if the seats are still free, otherwise reconciliation with an automatic refund request). No tickets are lost or duplicated. Not verified: Stripe's actual retry schedule for 503, and the hosted logs. Operator signal to watch: `stripe-webhook-failed` and `stripe-reap-failed` log lines, and `payment_attempts` stuck in `CREATED`/`PENDING` for longer than the hold. No defect found, no code changed.
 
 Harness change: `scripts/embedded-test-db.mjs` now starts the throw-away server with `max_connections=300` (the default 100 cannot hold 100 independent customers plus the shared test pool).
 
