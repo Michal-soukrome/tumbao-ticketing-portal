@@ -34,10 +34,10 @@ The section below ("resume directly at G1") is historical. Current state of the 
 | T10 bad webhook signature | PASS | 400 |
 | T11 worker authentication | PASS | 401 without / with wrong header |
 | T12 demo isolation | PASS | anon RPC 401/404, flag false, no anon/authenticated privileges |
-| T6 late payment, seats free | **not run** | needs the reaper cron disabled temporarily |
-| T7 late payment, seats taken | **not run** | same |
-| T8 pay after cancel | **not run** | same; note the session is now also expired by the cancel flow itself |
-| T13 mail retry | **not run** | needs a wrong `RESEND_API_KEY` set temporarily, then restored |
+| T6 late payment, seats free | **SIMULATED PASS** (local) | 2 variants (swept / not swept), see "G6 evidence classes" below. **Not run on the hosted project or against real Stripe.** |
+| T7 late payment, seats taken | **SIMULATED PASS** (local) | newcomer HELD, newcomer PAID with partial overlap, reaper-discovered. **Not run hosted / real Stripe.** |
+| T8 pay after cancel | **SIMULATED PASS** (local) | through the real cancel flow and through the reaper path. **Not run hosted / real Stripe; real Stripe cannot produce it after our cancel (session is expired).** |
+| T13 mail retry | **SIMULATED PASS** (local) | real `sendWithResend` classifier against a fake Resend API, real worker and Postgres. **Real Resend behaviour (401 body/status, idempotency window) not verified; T1 only proves the happy path.** |
 | T14 admin check-in | optional | |
 | T15 amount mismatch | automated tests only | cannot be produced through Stripe Checkout |
 | T16 cleanup | **not run** | see below |
@@ -48,12 +48,59 @@ CANCELLED, attempt `SESSION_EXPIRED`), a new reservation after explicit cancel g
 in `551287f`: cancel was inheriting the old deadline). Local DB tests cover cancel vs concurrent payment and provider outage;
 the concurrent-payment-during-cancel case was **not** exercised against real Stripe.
 
+### G6 evidence classes (T6, T7, T8, T13)
+
+Two kinds of evidence exist and must not be mixed up:
+
+| Class | What it is | Covers | Does **not** cover |
+| --- | --- | --- | --- |
+| **Simulated integration** (local, repeatable) | Real PostgreSQL 17.12 with all repository migrations; the real Edge Function modules (`stripe-payments`, `payment-finalization`, `order-cancellation`, `outbox-worker`, `resend`) driven in-process; Stripe and Resend replaced by fakes in the test file. No network, no hosted project, no secret, no cron touched. | Our state machine: finalization, seat ownership, tickets, refunds requested, reconciliation, outbox, idempotency, redelivery, the reaper and worker code paths | Real Stripe / Resend behaviour, hosted `pg_cron`/`pg_net`/Vault timing, Edge Function runtime, real mail delivery |
+| **Real hosted provider E2E** | Real Stripe sandbox + real Resend + hosted project (G6 rows T1-T5, T9-T12) | What was actually exercised, as listed in the matrix | Anything marked SIMULATED above |
+
+Where the simulations live (run with `npm run test:db:embedded`; needs `embedded-postgres`, see header of `scripts/embedded-test-db.mjs`):
+
+| Test | File and block | Scenarios |
+| --- | --- | --- |
+| T6 | `tests/database/stripe-flow.test.ts` > "G6 simulations T6-T8" > T6 | Late verified payment, original seats free: (a) order already EXPIRED by the sweeper, (b) hold lapsed but not swept. Reaper deliberately not run (that is what "reaper disabled" meant in the hosted plan). Asserts PAID, seats SOLD to the order, tickets = seats with unique codes, exactly one outbox job, no refund, `PAYMENT_FINALIZED_LATE` audit, no anomaly audit; then same-id redelivery, sibling event and a reaper run change nothing |
+| T7 | same, T7 | Late payment after the seats were taken by another customer: (a) newcomer HELD: `RECONCILIATION_REQUIRED/SEAT_CONFLICT`, newcomer holds byte-identical, no tickets, no outbox, exactly one `REQUESTED` refund `AUTO_SEAT_CONFLICT` with the order amount, three redeliveries + reaper change nothing, newcomer then pays and is the only ticket holder; (b) newcomer already PAID on one of three seats: the two free seats are **not** given to the late order (all-or-nothing); (c) discovered by the reaper instead of the webhook |
+| T8 | same, T8 | Verified payment after explicit cancel: (a) through the real `cancelOrderWithProviders` (session expired, then a paid notification is forced onto it): `ORDER_CANCELLED`, order stays CANCELLED, seats free, then re-reserved by another customer and untouched by redeliveries; (b) database-only cancel, session left open, the reaper settles the paid session as refund-only. Both: one `AUTO_ORDER_CANCELLED` refund request, no tickets, no outbox |
+| T13 | `tests/database/email-outbox.test.ts` > "G6 simulation T13" | Fake Resend API with key check, 503 outage and Idempotency-Key de-duplication behind the **real** `sendWithResend`: wrong key (HTTP 401) x3 -> key rotates, job FAILED with growing `attempts`; a duplicate payment notification meanwhile adds no job/ticket; outage (503) keeps the idempotency key; recovery delivers exactly **one** mail containing the original ticket codes; tickets/outbox rows unchanged; health clean. Second test: 8 failed attempts -> DEAD, `email_outbox_health().dead = 1`, tickets intact, nothing sends by itself, manual requeue sends exactly one mail |
+| invariants | helper `expectEventInvariants` (same file) | After every scenario: every SOLD seat has an active ticket of its owning order and vice versa; no seat with two active tickets; active tickets only on PAID orders; PAID order tickets == its seats; e-mail jobs only for PAID orders and at most one per order; at most one refund request per payment attempt; no refund on a ticketed order except the duplicate-payment case. A self-test proves the checker fails on a planted violation |
+
+Findings from this work (behaviour as implemented, not changed):
+
+1. **E-mail retry budget is about one hour.** `HTTP 401/403/429` are "certainly not sent" retryable rejections (fresh idempotency key each time);
+   5xx/408/409/timeouts are "unknown" and keep the key. Back-off is 30 s doubling per attempt with 10 % jitter, 8 attempts, so a provider key
+   problem that lasts longer than roughly **one hour** parks the confirmation as `DEAD`. Nothing revives a `DEAD` job automatically and the
+   customer's tickets stay valid but unmailed. `select public.email_outbox_health()` shows it (`dead`), so **alert on `dead > 0`** before launch.
+   Manual recovery (verified locally in the T13 test; only safe when `last_error` is a definitive rejection such as `HTTP_401`, because then nothing
+   was ever sent; for other causes check the Resend dashboard first, the unchanged idempotency key de-duplicates within Resend's retention window):
+   `update public.email_outbox set status='PENDING', attempts=0, next_attempt_at=now(), last_error=null where id='<job>' and status='DEAD';`
+2. **T8 against real Stripe is structurally unreachable** after our cancel flow (the session is expired at Stripe first). The simulation therefore
+   forces a paid notification onto an expired session as a *defensive* case; the reachable real-world variant is the narrow race already documented
+   (payment landing between the cancel gate and the cancel), which ends in the same refund-only reconciliation path or a PAID order.
+3. **Refunds are only ever requested, never executed** (section 10.2 manual procedure). The simulations prove the `REQUESTED` row is created once with
+   the right reason, amount and currency; they do not prove any money moved.
+4. Test-suite housekeeping found on the way: `stripe-flow` "e-mail retries always send the originally issued tickets" was order-dependent (the
+   outbox claim is global and earlier tests left queued jobs); it now parks other queued jobs first (same idiom as `email-outbox.test.ts`).
+   `ops-scripts.test.ts` had 2 failures on a Windows checkout only (`core.autocrlf=true` turns the committed LF SQL files into CRLF); fixed in the test's `read()` helper, no SQL or migration changed.
+
+**Mandatory prelaunch operational requirements (not yet implemented, do not launch without them):**
+
+1. **DEAD outbox monitoring.** Someone must be told when `public.email_outbox_health()` reports `dead > 0` (also watch `overdue` and `stuck_processing`). No notification system is built yet; until one exists, the owner checks the query at least daily during sales and before/after any provider key or domain change.
+2. **Safe manual requeue procedure.** A `DEAD` confirmation is requeued only by the owner, one job at a time, after reading `last_error`: a definitive rejection (`HTTP_401/403/429/422`) means nothing was sent and requeue is safe; `LEASE_EXPIRED_ON_FINAL_ATTEMPT` or an unknown outcome (`TIMEOUT`, `HTTP_5xx`) requires checking the Resend dashboard for the idempotency key `outbox-<job id>-<send_generation>` first. SQL as in finding 1. This procedure is verified **only in the local simulation**, not against real Resend or the hosted project.
+
+**Evidence separation:** everything in this section is *simulated integration evidence*. It is not hosted evidence and not real-provider evidence; the matrix rows above stay "SIMULATED PASS" until a real run is explicitly approved.
+
+Local test results after this work (PostgreSQL 17.12, 16 Dec 2026 + 1 session): database suite **135 passed, 1 skipped, 0 failed** (the 2 Windows CRLF failures were fixed by normalising line endings in the `read()` helper of `ops-scripts.test.ts`); unit suite **86 passed**; `tsc -b` clean; eslint clean on the two edited files.
+
 ### Remaining tasks for the next session (each remote change needs the owner's explicit approval)
 
 1. Confirm in the Stripe sandbox dashboard that the sessions of orders 00041 and 00045 show as expired.
-2. T6, T7, T8: disable `reap-stripe-sessions` (`select cron.unschedule('reap-stripe-sessions')`), run the scenario, **re-create
-   the job** (SQL in 7.4, or `g5-schedule.sh`) and verify with `g5-verify.sh`. T13: set a wrong `RESEND_API_KEY`, pay, restore
-   the real key immediately. T14 optional.
+2. T6, T7, T8, T13 are covered by **isolated simulations** (section "G6 evidence classes" below). The earlier plan to unschedule the
+   hosted `reap-stripe-sessions` cron and to swap the hosted `RESEND_API_KEY` for a wrong one is **withdrawn**: it would put the
+   production project's cron and secrets at risk for evidence the simulations already give. Do not do either unless the owner
+   explicitly asks for a hosted E2E run later. T14 optional.
 3. Test-data cleanup (needs "approved cleanup", dry run first): orders **00032-00045** from the G6/G7 testing. **PAID** (real
    tickets, sold seats, outbox rows; each needs explicit confirmation): 00032, 00033, 00034, 00036, 00042, 00043. Others are
    cancelled/expired/pending test orders. 00032 (typo e-mail) and the newer regular-address orders lack the `+tumbaotest@`
@@ -628,14 +675,14 @@ select action, entity_id, created_at from public.admin_audit_log order by id des
 | T3 | Declined card | New order, `4000 0000 0000 0002` | Stripe shows decline; order stays `PENDING`; retry with `4242...` on the same session succeeds | |
 | T4 | 3-D Secure | `4000 0025 0000 3155`, authenticate | As T1 | |
 | T5 | Abandon | Open Stripe page, close it, wait > 10 min + 1 reaper cycle | Order `EXPIRED`, seats free; Stripe session status `expired`; attempt `CANCELLED` (`SESSION_EXPIRED`) | |
-| T6 | Late payment, seats free | Disable the reaper (`cron.unschedule('reap-stripe-sessions')`), open Stripe page, wait > 10 min, pay | `PAID`, `late` recorded in audit; tickets issued; e-mail sent. Re-schedule the reaper afterwards | Without this step the reaper makes late payment impossible, which is the normal case |
-| T7 | Late payment, seats taken | As T6, but before paying reserve the same seats in another browser (different session) | Payment lands in `RECONCILIATION_REQUIRED` / reason `SEAT_CONFLICT`; **no tickets**; order page shows "Platbu jsme přijali a ověřujeme ji"; a `REQUESTED` refund row `AUTO_SEAT_CONFLICT`; other customer's hold untouched | Then perform the refund procedure (section 10) |
-| T8 | Cancelled order | Reserve, start payment, cancel the order in the UI, pay in the open Stripe tab **before** the reaper runs (disable the reaper first) | `RECONCILIATION_REQUIRED` / `ORDER_CANCELLED`, order stays `CANCELLED`, no tickets, refund requested | Covered by automated test as well |
+| T6 | Late payment, seats free | Disable the reaper (`cron.unschedule('reap-stripe-sessions')`), open Stripe page, wait > 10 min, pay | `PAID`, `late` recorded in audit; tickets issued; e-mail sent. Re-schedule the reaper afterwards | **Superseded**: covered by the isolated simulation (see "G6 evidence classes"); do not disable the hosted cron for this. Hosted run only on explicit owner request |
+| T7 | Late payment, seats taken | As T6, but before paying reserve the same seats in another browser (different session) | Payment lands in `RECONCILIATION_REQUIRED` / reason `SEAT_CONFLICT`; **no tickets**; order page shows "Platbu jsme přijali a ověřujeme ji"; a `REQUESTED` refund row `AUTO_SEAT_CONFLICT`; other customer's hold untouched | Then perform the refund procedure (section 10). **Superseded** by the isolated simulation; hosted run only on explicit owner request |
+| T8 | Cancelled order | Reserve, start payment, cancel the order in the UI, pay in the open Stripe tab **before** the reaper runs (disable the reaper first) | `RECONCILIATION_REQUIRED` / `ORDER_CANCELLED`, order stays `CANCELLED`, no tickets, refund requested | **Superseded**: simulated (real Stripe cannot produce it after our cancel). Do not disable the hosted cron for this |
 | T9 | Hold nearly over | Start payment when under 2 minutes of hold remain | Error `HOLD_EXPIRING`, no Stripe session created | |
 | T10 | Bad signature | `curl -X POST <webhook url> -H "stripe-signature: t=1,v1=00" -d "{}"` | 400, no database change | Safe: no valid event |
 | T11 | Worker auth | POST to `process-email-outbox` and `reap-stripe-sessions` without header, then with a wrong value | 401 both times | Never print the real secret |
 | T12 | Demo isolation | As `anon` key, call RPC `demo_fake_pay`; `select public.demo_payments_enabled()` | permission denied / false | |
-| T13 | Mail retry | Temporarily set a wrong `RESEND_API_KEY`, pay (T1), watch outbox `FAILED` with growing `attempts`, restore key | Outbox becomes `SENT`; the mail contains the **same** ticket codes as the first state; `tickets` rows unchanged | Restore the real key immediately after |
+| T13 | Mail retry | Temporarily set a wrong `RESEND_API_KEY`, pay (T1), watch outbox `FAILED` with growing `attempts`, restore key | Outbox becomes `SENT`; the mail contains the **same** ticket codes as the first state; `tickets` rows unchanged | **Superseded**: simulated; do not change the hosted `RESEND_API_KEY` for this |
 | T14 | Admin check-in (if staff accounts exist) | Scan/enter a test ticket | Becomes `CHECKED_IN`; second scan rejected | Optional |
 | T15 | Amount/currency mismatch | Cannot be produced through Stripe Checkout | Covered by automated tests (`stripe-flow.test.ts`) only | State this limitation in your sign-off |
 | T16 | Cleanup | Section 10.3 | Test orders gone; counts of events/seats/prices/admins identical to 3.1 | |

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createAttempt, describeDatabase, makeEvent, orderRow, pay, reserve, sql, ticketsOf, outboxOf, type Json } from './support'
 
-const read = (name: string) => readFileSync(`supabase/ops/${name}`, 'utf8')
+// Normalised so a Windows checkout (core.autocrlf) behaves like the committed LF files.
+const read = (name: string) => readFileSync(`supabase/ops/${name}`, 'utf8').replace(/\r\n/g, '\n')
 // Dry-run script as shipped; the test period starts far in the past so freshly made fixtures match.
 const cleanupDryRun = read('cleanup-test-orders.sql').replace("timestamptz '2026-12-17 00:00:00+00'", "timestamptz '2020-01-01 00:00:00+00'")
 const cleanupCommit = cleanupDryRun.replace(/rollback;\s*--[^\n]*/, 'commit;')

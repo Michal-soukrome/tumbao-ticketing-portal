@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { renderConfirmationEmail } from '../../supabase/functions/_shared/confirmation-email'
 import {
   idempotencyKey, processOutboxBatch,
   type ClaimedJob, type ConfirmationSource, type OutboxStore, type OutboxWorkerDeps,
 } from '../../supabase/functions/_shared/outbox-worker'
-import type { OutboundEmail, SendResult } from '../../supabase/functions/_shared/resend'
-import { describeDatabase, makeEvent, pay, reserve, sql, type Json } from './support'
+import { sendWithResend, type OutboundEmail, type SendResult } from '../../supabase/functions/_shared/resend'
+import { createAttempt, describeDatabase, finalize, makeEvent, outboxOf, pay, reserve, sql, type Json } from './support'
 
 // A real Postgres-backed OutboxStore: exactly the SQL functions the Edge Function calls.
 function dbStore(overrides: Partial<OutboxStore> = {}): OutboxStore {
@@ -295,5 +295,148 @@ describeDatabase('email outbox worker', () => {
 
   it('keys are stable per job and generation', () => {
     expect(idempotencyKey({ id: 'abc', sendGeneration: 2 })).toBe('outbox-abc-2')
+  })
+
+  // ---------------------------------------------------------------------------------------------
+  // G6 simulation T13 (e-mail provider failure, retry, recovery). FAKE Resend HTTP API, REAL
+  // sendWithResend() status classification, REAL worker, REAL Postgres functions. This is NOT
+  // evidence about the real Resend service or the hosted project (see docs/STAGING_RUNBOOK.md).
+  // ---------------------------------------------------------------------------------------------
+  describe('G6 simulation T13: provider failure, retry and recovery', () => {
+    // Behaves like the parts of Resend we rely on: 401 for a bad key, 5xx during an outage,
+    // and an Idempotency-Key that never produces a second delivery.
+    class FakeResendApi {
+      validKey = 're_valid'
+      outage = false
+      requests: Array<{ key: string; status: number }> = []
+      delivered = new Map<string, { to: string[]; html: string; text: string; attachments: Array<{ content_id?: string }> }>()
+      fetch = (async (_url: string, init: RequestInit) => {
+        const headers = init.headers as Record<string, string>
+        const key = headers['Idempotency-Key']!
+        const reply = (status: number, body: unknown = {}) => { this.requests.push({ key, status }); return new Response(JSON.stringify(body), { status }) }
+        if (headers.Authorization !== `Bearer ${this.validKey}`) return reply(401, { name: 'validation_error', message: 'API key is invalid' })
+        if (this.outage) return reply(503)
+        if (!this.delivered.has(key)) this.delivered.set(key, JSON.parse(init.body as string))
+        return reply(200, { id: `re_${key}` })
+      }) as unknown as typeof fetch
+    }
+
+    const via = (api: FakeResendApi, apiKey: () => string) =>
+      (email: OutboundEmail, key: string) => sendWithResend(email, key, { apiKey: apiKey(), fetchImpl: api.fetch, timeoutMs: 1_000 })
+    const workerDeps = (send: OutboxWorkerDeps['send'], extra: Partial<OutboxWorkerDeps> = {}) =>
+      ({ ...deps(new FakeMailbox(), dbStore()), send, ...extra })
+    // Only this order's job may be claimed: the claim is global and other tests leave queued jobs.
+    const isolate = (orderId: string) => sql`
+      update public.email_outbox set status = 'CANCELLED', claim_token = null, lease_expires_at = null
+       where status in ('PENDING', 'FAILED', 'PROCESSING', 'DEAD') and order_id <> ${orderId}::uuid`
+    const ticketRows = async (orderId: string) => (await sql<Json[]>`
+      select id, seat_id, ticket_code, qr_token, status from public.tickets where order_id = ${orderId}::uuid order by seat_id`).map((row) => ({ ...row }))
+    const health = async () => (await sql<{ h: Json }[]>`select public.email_outbox_health() as h`)[0]!.h
+
+    async function paidWithTickets() {
+      const fixture = await makeEvent(2)
+      const order = await reserve(fixture, fixture.seatIds)
+      const attempt = await createAttempt(order)
+      expect(await finalize({ attemptId: attempt.payment_attempt_id, amount: order.total })).toMatchObject({ outcome: 'FINALIZED', tickets: 2, email_queued: true })
+      await isolate(order.orderId)
+      return { fixture, order, attempt, issued: await ticketRows(order.orderId) }
+    }
+
+    it('wrong API key (401) then a provider outage (5xx) then recovery: one mail, original tickets, no duplicate jobs or tickets', async () => {
+      const { order, attempt, issued } = await paidWithTickets()
+      const api = new FakeResendApi()
+      let key = 're_WRONG'
+      const send = via(api, () => key)
+      const [queued] = await outboxOf(order.orderId)
+      expect(queued).toMatchObject({ status: 'PENDING', dedupe_key: `order-confirmation:${order.orderId}` })
+
+      // 1. Three runs with the wrong key: certainly not sent, retried later under a fresh key each time.
+      for (let run = 1; run <= 3; run++) {
+        expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 1, sent: 0, retry: 1, dead: 0 })
+        expect(await job(order.orderId)).toMatchObject({ status: 'FAILED', attempts: run, send_generation: run, last_error: 'HTTP_401' })
+        expect(new Date((await job(order.orderId)).next_attempt_at).getTime()).toBeGreaterThan(Date.now()) // backed off, not busy-looping
+        expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 0 }) // not due yet
+        await makeDue(queued!.id)
+      }
+      expect(api.delivered.size).toBe(0)
+
+      // 2. While mail is failing, Stripe/the provider redelivers the payment notification: nothing is duplicated.
+      expect(await finalize({ attemptId: attempt.payment_attempt_id, amount: order.total, providerRef: `ref-${attempt.payment_attempt_id}` }))
+        .toMatchObject({ outcome: 'ALREADY_FINALIZED', tickets: 2 })
+      expect(await outboxOf(order.orderId)).toHaveLength(1)
+      expect(await ticketRows(order.orderId)).toEqual(issued)
+
+      // 3. The key is fixed but the provider is down: unknown outcome, the SAME idempotency key is kept.
+      key = api.validKey
+      api.outage = true
+      expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 1, sent: 0, retry: 1 })
+      expect(await job(order.orderId)).toMatchObject({ status: 'FAILED', attempts: 4, send_generation: 3, last_error: 'HTTP_503' })
+      await makeDue(queued!.id)
+      expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 1, sent: 0, retry: 1 })
+      expect(await job(order.orderId)).toMatchObject({ status: 'FAILED', attempts: 5, send_generation: 3 })
+      const keysDuringOutage = api.requests.filter((r) => r.status === 503).map((r) => r.key)
+      expect(keysDuringOutage).toEqual([`outbox-${queued!.id}-3`, `outbox-${queued!.id}-3`])
+      expect(await health()).toMatchObject({ dead: 0, stuck_processing: 0 })
+
+      // 4. Provider back: delivered exactly once, with the originally issued credentials.
+      api.outage = false
+      await makeDue(queued!.id)
+      expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 1, sent: 1, dead: 0 })
+      expect(await job(order.orderId)).toMatchObject({ status: 'SENT', attempts: 6, last_error: null, provider_message_id: `re_outbox-${queued!.id}-3` })
+      expect(api.delivered.size).toBe(1)
+      const mail = [...api.delivered.values()][0]!
+      expect(mail.to).toEqual(['buyer@example.test'])
+      expect(mail.attachments).toHaveLength(2)
+      for (const ticket of issued) {
+        expect(mail.text).toContain(ticket.ticket_code)
+        expect(mail.html).toContain(ticket.ticket_code)
+      }
+      expect(await ticketRows(order.orderId)).toEqual(issued) // no ticket was reissued or changed
+      expect(await outboxOf(order.orderId)).toHaveLength(1) // no second job
+      expect(await sql`select 1 from public.tickets where order_id = ${order.orderId}::uuid`).toHaveLength(2)
+      expect(await sql`select 1 from public.refunds where order_id = ${order.orderId}::uuid`).toHaveLength(0)
+
+      // 5. A finished job is final: later runs and later payment notifications send nothing more.
+      await finalize({ attemptId: attempt.payment_attempt_id, amount: order.total, providerRef: `ref-${attempt.payment_attempt_id}` })
+      expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 0 })
+      expect(api.delivered.size).toBe(1)
+      expect(await health()).toMatchObject({ dead: 0, overdue: 0, stuck_processing: 0 })
+    })
+
+    it('an outage longer than the retry budget parks the job DEAD (visible in health), keeps the tickets, and a manual requeue sends exactly one mail', async () => {
+      const { order, issued } = await paidWithTickets()
+      const api = new FakeResendApi()
+      let key = 're_WRONG'
+      const send = via(api, () => key)
+      const [queued] = await outboxOf(order.orderId)
+
+      // Default budget is 8 attempts (claim/fail functions take it as a parameter; the worker default is 8).
+      for (let run = 1; run <= 8; run++) {
+        expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 1, sent: 0 })
+        await makeDue(queued!.id)
+      }
+      expect(await job(order.orderId)).toMatchObject({ status: 'DEAD', attempts: 8, last_error: 'HTTP_401' })
+      expect(await health()).toMatchObject({ dead: 1 })
+      expect(api.delivered.size).toBe(0)
+
+      // The customer's tickets are intact and valid, but nothing recovers automatically from DEAD.
+      key = api.validKey
+      expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 0 })
+      expect(api.delivered.size).toBe(0)
+      expect(await ticketRows(order.orderId)).toEqual(issued)
+      expect(issued.every((ticket) => ticket.status === 'VALID')).toBe(true)
+
+      // Operator procedure (valid here because every attempt was a definitive 401: nothing was ever sent).
+      const requeued = await sql`
+        update public.email_outbox set status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error = null
+         where id = ${queued!.id}::uuid and status = 'DEAD' and last_error = 'HTTP_401' returning id`
+      expect(requeued).toHaveLength(1)
+      expect(await processOutboxBatch(workerDeps(send))).toMatchObject({ claimed: 1, sent: 1 })
+      expect(await job(order.orderId)).toMatchObject({ status: 'SENT' })
+      expect(api.delivered.size).toBe(1)
+      expect(await outboxOf(order.orderId)).toHaveLength(1)
+      expect(await ticketRows(order.orderId)).toEqual(issued)
+      expect(await health()).toMatchObject({ dead: 0 })
+    })
   })
 })

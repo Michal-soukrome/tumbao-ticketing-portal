@@ -412,6 +412,9 @@ describeDatabase('Stripe Hosted Checkout, end to end (fake Stripe, real Postgres
         }
       },
     }
+    // claim_email_outbox() is global: park jobs other tests left queued so this test's own job is always claimed.
+    await sql`update public.email_outbox set status = 'CANCELLED', claim_token = null, lease_expires_at = null
+               where status in ('PENDING', 'FAILED', 'PROCESSING') and id <> ${outbox!.id}::uuid`
     const sent: string[] = []
     const keys: string[] = []
     let outcomes: Array<'unknown' | 'sent'> = ['unknown', 'unknown', 'sent']
@@ -486,6 +489,279 @@ describeDatabase('Stripe Hosted Checkout, end to end (fake Stripe, real Postgres
       expect(second.url).toBe(first.url)
       expect(stripe.creates).toBe(1)
       expect(stripe.lastParams.cancel_url).toBe(`https://tickets.example.test/checkout/${order.orderId}?payment=incomplete`)
+    })
+  })
+
+  // ---------------------------------------------------------------------------------------------
+  // G6 simulations T6, T7, T8. Provider-independent evidence: FAKE Stripe, REAL Postgres, the real
+  // webhook / reaper / cancellation code. This is NOT evidence about the hosted project or about
+  // real Stripe behaviour; see docs/STAGING_RUNBOOK.md ("G6 evidence classes").
+  // ---------------------------------------------------------------------------------------------
+  describe('G6 simulations T6-T8 (late and post-cancel payments)', () => {
+    const plain = (rows: readonly object[]) => rows.map((row) => ({ ...row }))
+
+    // Everything a late or post-cancel payment could touch, for before/after comparisons.
+    async function ledgerOf(orderIds: string[], seatIds: string[]) {
+      return {
+        allocations: await allocations(seatIds),
+        orders: plain(await sql`select id, status, paid_at from public.orders where id = any(${orderIds}::uuid[]) order by id`),
+        tickets: plain(await sql`select id, order_id, seat_id, ticket_code, qr_token, status from public.tickets where order_id = any(${orderIds}::uuid[]) order by id`),
+        outbox: plain(await sql`select id, order_id, status, dedupe_key, attempts from public.email_outbox where order_id = any(${orderIds}::uuid[]) order by id`),
+        refunds: plain(await sql`select id, order_id, payment_attempt_id, reason, status, amount_minor, currency from public.refunds where order_id = any(${orderIds}::uuid[]) order by id`),
+        attempts: plain(await sql`select id, order_id, status, failure_code, provider_ref from public.payment_attempts where order_id = any(${orderIds}::uuid[]) order by id`),
+      }
+    }
+
+    // Cross-table rules that must hold for one event after ANY payment scenario.
+    async function expectEventInvariants(eventId: string) {
+      const rows = await sql<{ problem: string; n: number }[]>`
+        select 'SOLD seat without an active ticket of the owning order' as problem, count(*)::int as n
+          from public.seat_allocations a join public.seats s on s.id = a.seat_id
+         where s.event_id = ${eventId}::uuid and a.status = 'SOLD'
+           and not exists (select 1 from public.tickets t where t.seat_id = a.seat_id and t.order_id = a.order_id and t.status <> 'VOID')
+        union all
+        select 'active ticket whose seat is not SOLD to the ticket order', count(*)::int
+          from public.tickets t join public.seats s on s.id = t.seat_id
+         where s.event_id = ${eventId}::uuid and t.status <> 'VOID'
+           and not exists (select 1 from public.seat_allocations a where a.seat_id = t.seat_id and a.order_id = t.order_id and a.status = 'SOLD')
+        union all
+        select 'seat with more than one active ticket', count(*)::int from (
+          select t.seat_id from public.tickets t join public.seats s on s.id = t.seat_id
+           where s.event_id = ${eventId}::uuid and t.status <> 'VOID' group by t.seat_id having count(*) > 1) x
+        union all
+        select 'active ticket on an order that is not PAID', count(*)::int
+          from public.tickets t join public.orders o on o.id = t.order_id
+         where o.event_id = ${eventId}::uuid and t.status <> 'VOID' and o.status <> 'PAID'
+        union all
+        select 'PAID order whose active tickets differ from its seats', count(*)::int
+          from public.orders o
+         where o.event_id = ${eventId}::uuid and o.status = 'PAID'
+           and (select count(*) from public.tickets t where t.order_id = o.id and t.status <> 'VOID') <> (select count(*) from public.order_seats os where os.order_id = o.id)
+        union all
+        select 'confirmation e-mail job for an order that is not PAID', count(*)::int
+          from public.email_outbox e join public.orders o on o.id = e.order_id
+         where o.event_id = ${eventId}::uuid and o.status <> 'PAID'
+        union all
+        select 'order with more than one e-mail job', count(*)::int from (
+          select e.order_id from public.email_outbox e join public.orders o on o.id = e.order_id
+           where o.event_id = ${eventId}::uuid group by e.order_id having count(*) > 1) y
+        union all
+        select 'more than one refund request for one payment attempt', count(*)::int from (
+          select r.payment_attempt_id from public.refunds r join public.orders o on o.id = r.order_id
+           where o.event_id = ${eventId}::uuid group by r.payment_attempt_id having count(*) > 1) z
+        union all
+        select 'refund for an order that holds tickets and is not a duplicate-payment case', count(*)::int
+          from public.refunds r join public.orders o on o.id = r.order_id
+         where o.event_id = ${eventId}::uuid and r.reason <> 'AUTO_DUPLICATE_PAYMENT'
+           and exists (select 1 from public.tickets t where t.order_id = o.id and t.status <> 'VOID')`
+      expect(rows.filter((row) => row.n > 0)).toEqual([])
+    }
+
+    // The same webhook event delivered again with the SAME provider event id (what a Stripe retry does).
+    const redeliver = (deps: PaymentDeps, sessionId: string, eventId: string, type = 'checkout.session.completed') =>
+      handleStripeEvent(deps, { id: eventId, type, data: { object: { id: sessionId, object: 'checkout.session' } } } as StripeEvent)
+    const attemptIdOf = async (orderId: string) => (await sql<{ id: string }[]>`select id from public.payment_attempts where order_id = ${orderId}::uuid`)[0]!.id
+
+    it('the invariant checker itself flags a violation (so the checks in T6-T8 are not vacuous)', async () => {
+      const fixture = await makeEvent(2)
+      const order = await reserve(fixture, [fixture.seatIds[0]!]) // PENDING, seat only HELD
+      await expectEventInvariants(fixture.eventId)
+      await sql`insert into public.tickets (order_id, seat_id, ticket_code, qr_token) values (${order.orderId}::uuid, ${fixture.seatIds[0]!}::uuid, 'TMB-ROGUE-1', 'rogue-token-1')`
+      await expect(expectEventInvariants(fixture.eventId)).rejects.toThrow()
+    })
+
+    describe('T6 late verified payment, all original seats still available', () => {
+      it.each([
+        ['the sweeper has already expired the order', true],
+        ['the hold lapsed but nothing has swept it yet', false],
+      ])('is honoured when %s', async (_label, swept) => {
+        const { stripe, deps } = setup()
+        const { fixture, order } = await newOrder()
+        const id = sessionIdOf(((await start(deps, order)) as { url: string }).url)
+        await lapseHold(order.orderId)
+        if (swept) {
+          await sql`select public.expire_stale_orders()`
+          expect(await orderRow(order.orderId)).toMatchObject({ status: 'EXPIRED' })
+          expect(await allocations(fixture.seatIds)).toHaveLength(0)
+        }
+        stripe.pay(id) // the reaper is simply never run: this is the "reaper disabled" condition of the hosted T6
+
+        expect(await redeliver(deps, id, 'evt_t6_first')).toMatchObject({ action: 'finalized', result: { outcome: 'FINALIZED', late: true, orderStatus: 'PAID', tickets: 2, emailQueued: true, needsAttention: false } })
+
+        const attemptId = await attemptIdOf(order.orderId)
+        expect(await orderRow(order.orderId)).toMatchObject({ status: 'PAID' })
+        expect(await attemptRow(attemptId)).toMatchObject({ status: 'PAID', failure_code: null })
+        expect(await allocations(fixture.seatIds)).toEqual(fixture.seatIds.map((seatId) => expect.objectContaining({ seat_id: seatId, order_id: order.orderId, status: 'SOLD', hold_expires_at: null })))
+        const tickets = await ticketsOf(order.orderId)
+        expect(tickets.map((t) => t.seat_id)).toEqual(fixture.seatIds)
+        expect(tickets.every((t) => t.status === 'VALID')).toBe(true)
+        expect(new Set(tickets.map((t) => t.ticket_code)).size).toBe(2)
+        expect(await outboxOf(order.orderId)).toEqual([expect.objectContaining({ status: 'PENDING', dedupe_key: `order-confirmation:${order.orderId}` })])
+        expect(await refundsOf(order.orderId)).toEqual([])
+        expect(await auditActions(order.orderId)).toContain('PAYMENT_FINALIZED_LATE')
+        expect(await sql`select 1 from public.admin_audit_log where action in ('PAYMENT_ANOMALY','PAYMENT_RECONCILIATION_REQUIRED') and entity_id in (${order.orderId}, ${attemptId})`).toHaveLength(0)
+        await expectEventInvariants(fixture.eventId)
+
+        // Stripe redelivers the same event, sends the sibling event, and the reaper runs: nothing may change.
+        const settled = await ledgerOf([order.orderId], fixture.seatIds)
+        await redeliver(deps, id, 'evt_t6_first')
+        await redeliver(deps, id, 'evt_t6_second', 'checkout.session.async_payment_succeeded')
+        await reapStaleSessions(deps)
+        expect(await ledgerOf([order.orderId], fixture.seatIds)).toEqual(settled)
+        await expectEventInvariants(fixture.eventId)
+      })
+    })
+
+    describe('T7 late verified payment after another customer acquired the original seats', () => {
+      it('holds back: no tickets, newcomer untouched, one refund request, and the newcomer can still pay', async () => {
+        const { stripe, deps } = setup()
+        const { fixture, order: late } = await newOrder()
+        const id = sessionIdOf(((await start(deps, late)) as { url: string }).url)
+        await lapseHold(late.orderId)
+        await sql`select public.expire_stale_orders()`
+        const newcomer = await reserve(fixture, fixture.seatIds)
+        const newcomerHolds = await allocations(fixture.seatIds)
+        expect(newcomerHolds.every((row) => row.order_id === newcomer.orderId && row.status === 'HELD')).toBe(true)
+        stripe.pay(id)
+
+        expect(await redeliver(deps, id, 'evt_t7_first')).toMatchObject({ action: 'finalized', result: { outcome: 'RECONCILIATION_REQUIRED', reason: 'SEAT_CONFLICT', orderStatus: 'RECONCILIATION_REQUIRED', tickets: 0, needsAttention: true } })
+
+        const attemptId = await attemptIdOf(late.orderId)
+        expect(await orderRow(late.orderId)).toMatchObject({ status: 'RECONCILIATION_REQUIRED', paid_at: null })
+        expect(await attemptRow(attemptId)).toMatchObject({ status: 'RECONCILIATION_REQUIRED' })
+        expect(await allocations(fixture.seatIds)).toEqual(newcomerHolds) // the other customer's holds are byte-for-byte unchanged
+        expect(await orderRow(newcomer.orderId)).toMatchObject({ status: 'PENDING' })
+        expect(await ticketsOf(late.orderId)).toEqual([])
+        expect(await outboxOf(late.orderId)).toEqual([])
+        expect(await sql`select status, reason, amount_minor::int as amount, currency, order_id::text as order_id from public.refunds where payment_attempt_id = ${attemptId}::uuid`)
+          .toEqual([{ status: 'REQUESTED', reason: 'AUTO_SEAT_CONFLICT', amount: late.total, currency: 'CZK', order_id: late.orderId }])
+        expect(await auditActions(attemptId)).toContain('PAYMENT_RECONCILIATION_REQUIRED')
+        await expectEventInvariants(fixture.eventId)
+
+        // Redelivery (same id, a new id, the sibling event) and the reaper change nothing and never refund twice.
+        const settled = await ledgerOf([late.orderId, newcomer.orderId], fixture.seatIds)
+        for (const [eventId, type] of [['evt_t7_first', 'checkout.session.completed'], ['evt_t7_again', 'checkout.session.completed'], ['evt_t7_sibling', 'checkout.session.async_payment_succeeded']] as const) {
+          const again = await redeliver(deps, id, eventId, type)
+          expect(again).toMatchObject({ action: 'finalized' })
+          expect((again as { result: { outcome: string } }).result.outcome).not.toBe('FINALIZED')
+        }
+        await reapStaleSessions(deps)
+        expect(await ledgerOf([late.orderId, newcomer.orderId], fixture.seatIds)).toEqual(settled)
+
+        // The newcomer pays for the same seats afterwards and is the only ticket holder.
+        const sessionB = sessionIdOf(((await start(deps, newcomer)) as { url: string }).url)
+        stripe.pay(sessionB)
+        expect(await deliver(deps, 'checkout.session.completed', sessionB)).toMatchObject({ result: { outcome: 'FINALIZED', tickets: 2 } })
+        expect((await ticketsOf(newcomer.orderId)).map((t) => t.seat_id)).toEqual(fixture.seatIds)
+        expect(await ticketsOf(late.orderId)).toEqual([])
+        expect(await outboxOf(newcomer.orderId)).toHaveLength(1)
+        expect(await outboxOf(late.orderId)).toHaveLength(0)
+        expect(await refundsOf(late.orderId)).toHaveLength(1)
+        await expectEventInvariants(fixture.eventId)
+      })
+
+      it('holds back when the newcomer has already PAID, and takes none of the seats that are still free', async () => {
+        const { stripe, deps } = setup(3)
+        const { fixture, order: late } = await newOrder(3) // late order holds all three seats
+        const id = sessionIdOf(((await start(deps, late)) as { url: string }).url)
+        await lapseHold(late.orderId)
+        await sql`select public.expire_stale_orders()`
+        const winner = await reserve(fixture, [fixture.seatIds[1]!]) // only the middle seat is taken
+        const winnerSession = sessionIdOf(((await start(deps, winner)) as { url: string }).url)
+        stripe.pay(winnerSession)
+        await deliver(deps, 'checkout.session.completed', winnerSession)
+        const winnerTickets = await ticketsOf(winner.orderId)
+        expect(winnerTickets).toHaveLength(1)
+
+        stripe.pay(id)
+        expect(await redeliver(deps, id, 'evt_t7b')).toMatchObject({ result: { outcome: 'RECONCILIATION_REQUIRED', reason: 'SEAT_CONFLICT', tickets: 0 } })
+        // All-or-nothing: the two seats nobody took are NOT quietly given to the late order.
+        expect(await allocations(fixture.seatIds)).toEqual([expect.objectContaining({ seat_id: fixture.seatIds[1], order_id: winner.orderId, status: 'SOLD' })])
+        expect(await ticketsOf(winner.orderId)).toEqual(winnerTickets)
+        expect(await ticketsOf(late.orderId)).toEqual([])
+        expect(await outboxOf(late.orderId)).toEqual([])
+        expect((await refundsOf(late.orderId)).map((r) => r.reason)).toEqual(['AUTO_SEAT_CONFLICT'])
+        await expectEventInvariants(fixture.eventId)
+      })
+
+      it('is also resolved safely when the reaper (not the webhook) is the one that discovers the late payment', async () => {
+        const { stripe, deps } = setup()
+        const { fixture, order: late } = await newOrder()
+        const id = sessionIdOf(((await start(deps, late)) as { url: string }).url)
+        await lapseHold(late.orderId)
+        await sql`select public.expire_stale_orders()`
+        const newcomer = await reserve(fixture, fixture.seatIds)
+        stripe.pay(id) // webhook never delivered
+        const before = await allocations(fixture.seatIds)
+        await reapStaleSessions(deps)
+        expect(await orderRow(late.orderId)).toMatchObject({ status: 'RECONCILIATION_REQUIRED' })
+        expect(await ticketsOf(late.orderId)).toEqual([])
+        expect(await allocations(fixture.seatIds)).toEqual(before)
+        expect(await orderRow(newcomer.orderId)).toMatchObject({ status: 'PENDING' })
+        expect((await refundsOf(late.orderId)).map((r) => r.reason)).toEqual(['AUTO_SEAT_CONFLICT'])
+        await expectEventInvariants(fixture.eventId)
+      })
+    })
+
+    describe('T8 verified payment arriving after explicit order cancellation', () => {
+      const cancelNow = (deps: PaymentDeps, order: Order) =>
+        cancelOrderWithProviders(db, { stripe: stripeCancellationAdapter(deps) }, { orderId: order.orderId, accessTokenHash: order.accessHash })
+
+      it('through the real cancel flow: a straggler payment on the expired session is refunded, never ticketed, and never touches the freed seats', async () => {
+        const { stripe, deps } = setup()
+        const { fixture, order } = await newOrder()
+        const id = sessionIdOf(((await start(deps, order)) as { url: string }).url)
+        expect(await cancelNow(deps, order)).toEqual({ kind: 'cancelled' })
+        expect(stripe.sessions.get(id)!.status).toBe('expired')
+        // Real Stripe cannot complete an expired session. This simulates the defensive case only: a paid
+        // notification for a session of a cancelled order, whatever the cause (the hosted T8 cannot produce it either).
+        stripe.pay(id)
+
+        expect(await redeliver(deps, id, 'evt_t8_first')).toMatchObject({ action: 'finalized', result: { outcome: 'RECONCILIATION_REQUIRED', reason: 'ORDER_CANCELLED', orderStatus: 'CANCELLED', tickets: 0, needsAttention: true } })
+
+        const attemptId = await attemptIdOf(order.orderId)
+        expect(await orderRow(order.orderId)).toMatchObject({ status: 'CANCELLED', paid_at: null })
+        expect(await allocations(fixture.seatIds)).toEqual([])
+        expect(await ticketsOf(order.orderId)).toEqual([])
+        expect(await outboxOf(order.orderId)).toEqual([])
+        expect(await sql`select status, reason, amount_minor::int as amount from public.refunds where order_id = ${order.orderId}::uuid`)
+          .toEqual([{ status: 'REQUESTED', reason: 'AUTO_ORDER_CANCELLED', amount: order.total }])
+        expect(await auditActions(attemptId)).toContain('PAYMENT_RECONCILIATION_REQUIRED')
+        await expectEventInvariants(fixture.eventId)
+
+        // Another customer takes the freed seats; a redelivery must leave them alone.
+        const other = await reserve(fixture, fixture.seatIds)
+        const settled = await ledgerOf([order.orderId, other.orderId], fixture.seatIds)
+        await redeliver(deps, id, 'evt_t8_first')
+        await redeliver(deps, id, 'evt_t8_again')
+        await reapStaleSessions(deps)
+        expect(await ledgerOf([order.orderId, other.orderId], fixture.seatIds)).toEqual(settled)
+        expect(await orderRow(other.orderId)).toMatchObject({ status: 'PENDING' })
+        await expectEventInvariants(fixture.eventId)
+      })
+
+      it('with the cancel done in the database only (session left open), the reaper settles the paid session as refund-only', async () => {
+        const { stripe, deps } = setup()
+        const { fixture, order } = await newOrder()
+        const id = sessionIdOf(((await start(deps, order)) as { url: string }).url)
+        await sql`select public.cancel_pending_order(${order.orderId}::uuid, ${order.accessHash})`
+        stripe.pay(id) // the customer paid in the still-open Stripe tab; the webhook is not delivered
+
+        const summary = await reapStaleSessions(deps)
+        expect(summary.examined).toBeGreaterThanOrEqual(1)
+        expect(await orderRow(order.orderId)).toMatchObject({ status: 'CANCELLED' })
+        expect(await attemptRow(await attemptIdOf(order.orderId))).toMatchObject({ status: 'RECONCILIATION_REQUIRED' })
+        expect(await allocations(fixture.seatIds)).toEqual([])
+        expect(await ticketsOf(order.orderId)).toEqual([])
+        expect(await outboxOf(order.orderId)).toEqual([])
+        expect((await refundsOf(order.orderId)).map((r) => r.reason)).toEqual(['AUTO_ORDER_CANCELLED'])
+
+        const settled = await ledgerOf([order.orderId], fixture.seatIds)
+        await redeliver(deps, id, 'evt_t8_late_webhook')
+        await reapStaleSessions(deps)
+        expect(await ledgerOf([order.orderId], fixture.seatIds)).toEqual(settled)
+        await expectEventInvariants(fixture.eventId)
+      })
     })
   })
 })
