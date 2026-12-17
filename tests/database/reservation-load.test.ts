@@ -85,8 +85,8 @@ async function expectNoDoubleOrPartial(eventId: string, expectedOrders: number, 
     expect(order.seats).toBeGreaterThan(0)
     expect(order.held).toBe(order.seats) // all-or-nothing: every seat of the order is allocated to it
   }
-  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from public.seat_allocations a join public.seats s on s.id = a.seat_id where s.event_id = ${eventId}::uuid`
-  expect(n).toBe(expectedHeldSeats)
+  const [counted] = await sql<{ n: number }[]>`select count(*)::int as n from public.seat_allocations a join public.seats s on s.id = a.seat_id where s.event_id = ${eventId}::uuid`
+  expect(counted!.n).toBe(expectedHeldSeats)
   // One allocation per seat is also enforced by the primary key; check the reverse: no seat sold twice.
   expect(await sql`select t.seat_id from public.tickets t join public.seats s on s.id = t.seat_id where s.event_id = ${eventId}::uuid and t.status <> 'VOID' group by t.seat_id having count(*) > 1`).toHaveLength(0)
 }
