@@ -24,3 +24,16 @@ test("terms and conditions are linked from the footer and name the seller", asyn
   await expect(page.locator("main").getByText(/Sídlo: Župní 8, 266 01 Tetín/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /Práva z vadného plnění a reklamace/ })).toBeVisible();
 });
+
+test("former English paths redirect to the Czech ones, keeping query string and fragment", async ({ page }) => {
+  await page.goto("/privacy");
+  await expect(page).toHaveURL(/\/gdpr$/);
+  await page.goto("/terms");
+  await expect(page).toHaveURL(/\/podminky$/);
+  await page.goto("/checkout/abc-123?payment=incomplete#frag");
+  await expect(page).toHaveURL(/\/pokladna\/abc-123\?payment=incomplete#frag$/);
+  await page.goto("/order/abc-123?x=1");
+  await expect(page).toHaveURL(/\/objednavka\/abc-123\?x=1$/);
+  await page.goto("/admin/scan");
+  await expect(page).toHaveURL(/\/sprava\/overeni$/);
+});
