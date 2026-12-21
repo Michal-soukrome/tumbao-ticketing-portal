@@ -155,6 +155,11 @@ export function OrderPage({ orderId }: { orderId: string }) {
           Objednávka {order.data.orderNumber} ·{" "}
           {formatMoney(order.data.totalMinor, order.data.currency)}
         </p>
+        <p className="mt-2 max-w-xl text-sm text-slate-600">
+          U vstupu předložte QR kód příslušné vstupenky. Pokud čtečka nefunguje,
+          sdělte personálu kód uvedený pod ním. Na představení se dostavte
+          nejméně 30 minut před zahájením.
+        </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3 print:hidden">
           <Button
             className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary disabled:opacity-60"

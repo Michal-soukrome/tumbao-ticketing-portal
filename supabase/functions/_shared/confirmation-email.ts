@@ -238,7 +238,7 @@ export function renderConfirmationEmail(data: ConfirmationEmailData) {
         </td></tr>
 
         <tr><td class="px" style="padding:4px 32px 20px 32px;font-family:${SANS};font-size:15px;line-height:24px;color:${NAVY}">
-          U vstupu předložte QR kód příslušné vstupenky. Pokud čtečka nefunguje, sdělte personálu kód uvedený pod ním.
+          U vstupu předložte QR kód příslušné vstupenky. Pokud čtečka nefunguje, sdělte personálu kód uvedený pod ním. Na představení se dostavte nejméně 30 minut před zahájením.
         </td></tr>
 ${ticketsHtml}
         <tr><td class="px" style="padding:8px 32px 24px 32px">
@@ -265,7 +265,7 @@ ${date}
 ${data.event.venue}
 Celkem: ${total}
 
-U vstupu předložte QR kód příslušné vstupenky. Pokud čtečka nefunguje, sdělte personálu její kód.
+U vstupu předložte QR kód příslušné vstupenky. Pokud čtečka nefunguje, sdělte personálu kód uvedený pod ním. Na představení se dostavte nejméně 30 minut před zahájením.
 
 ${ticketsText}
 
