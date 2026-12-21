@@ -76,7 +76,14 @@ $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try {
   # The password lives only in this process's environment; `docker -e NAME` copies it from there,
   # so it never appears on a command line, in `docker ps`, in logs or in PowerShell history.
-  $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+  $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+  # A pasted password often carries an invisible trailing space / tab / CR / LF that psql would send as part of the
+  # password. Strip leading/trailing whitespace and control characters only (never the middle). Only a notice is printed.
+  $clean = $plain.Trim().Trim([char[]](0..31 + 127))
+  if ($clean -ne $plain) { Write-Host "      note: removed $($plain.Length - $clean.Length) leading/trailing whitespace or control character(s) from the pasted password" }
+  if ($clean.Length -eq 0) { throw 'The password is empty.' }
+  $env:PGPASSWORD = $clean
+  $plain = $null; $clean = $null
   $env:PGSSLMODE = 'require'
   $remote = @('-e', 'PGPASSWORD', '-e', 'PGSSLMODE')
   $conn = @('-h', $DbHost, '-p', "$DbPort", '-U', $DbUser, '-d', $DbName)
@@ -93,7 +100,11 @@ try {
   if ($parts[1] -ne 'on') { throw 'The session is not read-only; refusing to continue.' }
   $countsArgs = @('run', '--rm') + $remote + @('-v', "${opsDir}:/ops:ro", $PgImage, 'psql', '-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1') + $conn + @('-f', '/ops/backup-counts.sql')
   $before = ConvertTo-CountMap (Invoke-Docker -Arguments $countsArgs -StderrFile $errFile).Output
-  if ($before.Count -lt 15) { throw "Fingerprint incomplete ($($before.Count) of 15 lines)." }
+  # Every "select format(...)" statement in backup-counts.sql must come back as exactly one parsed line: the expected
+  # count is read from the SQL file itself (it was a hard-coded 15 while the file has 14), so adding a table to the
+  # fingerprint can never be silently skipped and a truncated or garbled result is still rejected.
+  $expectedLines = @(Select-String -Path (Join-Path $opsDir 'backup-counts.sql') -Pattern '^\s*select\s+format\(').Count
+  if ($expectedLines -lt 1 -or $before.Count -ne $expectedLines) { throw "Fingerprint incomplete or unexpected ($($before.Count) parsed lines, backup-counts.sql defines $expectedLines)." }
 
   Write-Host '[3/7] Dumping schema and data (custom format) and schema-only SQL'
   $dumpCommon = @('run', '--rm') + $remote + @('-v', "${OutDir}:/backup", $PgImage, 'pg_dump') + $conn + @('--no-owner', '--no-privileges', '--schema=public', '--schema=auth', '--schema=supabase_migrations')
