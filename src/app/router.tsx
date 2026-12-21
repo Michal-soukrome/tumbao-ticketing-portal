@@ -8,6 +8,7 @@ import { ScannerPage } from '../routes/scanner-page'
 import { StaffGate } from '../components/staff-gate'
 import { PrivacyPage } from '../routes/privacy-page'
 import { TermsPage } from '../routes/terms-page'
+import { PaymentPage } from '../routes/payment-page'
 
 const rootRoute = createRootRoute({ component: RootLayout })
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: EventPage })
@@ -17,6 +18,7 @@ const adminRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sprava
 const scannerRoute = createRoute({ getParentRoute: () => rootRoute, path: '/sprava/overeni', component: () => <StaffGate><ScannerPage /></StaffGate> })
 const privacyRoute = createRoute({ getParentRoute: () => rootRoute, path: '/gdpr', component: PrivacyPage })
 const termsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/podminky', component: TermsPage })
+const paymentRoute = createRoute({ getParentRoute: () => rootRoute, path: '/platba', component: PaymentPage })
 
 // Backward-compatible redirects from the former English paths (bookmarks, links in sent e-mails, payment
 // sessions opened before the rename). Path params, query string and fragment are preserved.
@@ -35,7 +37,7 @@ const legacyRoutes = [
   legacyRoute('/terms', '/podminky'),
 ]
 
-const routeTree = rootRoute.addChildren([indexRoute, checkoutRoute, orderRoute, adminRoute, scannerRoute, privacyRoute, termsRoute, ...legacyRoutes])
+const routeTree = rootRoute.addChildren([indexRoute, checkoutRoute, orderRoute, adminRoute, scannerRoute, privacyRoute, termsRoute, paymentRoute, ...legacyRoutes])
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true })
 
 declare module '@tanstack/react-router' {

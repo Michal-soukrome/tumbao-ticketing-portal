@@ -115,12 +115,23 @@ export function TermsPage() {
         <section>
           <h2 className={h2}>4. Platební podmínky</h2>
           <p>
-            Vstupenky se platí předem, online platební kartou, v české měně
-            (CZK). Platba probíhá na zabezpečené stránce poskytovatele
-            platebních služeb <strong>Comgate a.s.</strong> (platební instituce
-            licencovaná Českou národní bankou). Prodávající ani tento web
-            nezískávají ani neukládají číslo platební karty. Komunikace
-            s webem je chráněna protokolem HTTPS.
+            Vstupenky se platí předem, online, v české měně (CZK). Online
+            platba bude na tomto webu k dispozici bankovními platebními
+            tlačítky po spuštění napojení na platební bránu (u poskytovatele
+            jsou tato tlačítka již aktivována, ale web je zatím neprovozuje);
+            platba kartou bude k dispozici až po schválení karetními asociacemi
+            VISA a Mastercard. Spuštění jednotlivých způsobů platby oznámíme na
+            webu. Platba probíhá na zabezpečené
+            stránce poskytovatele platebních služeb{" "}
+            <strong>Comgate a.s.</strong> (platební instituce licencovaná
+            Českou národní bankou). Prodávající ani tento web nezískávají ani
+            neukládají číslo platební karty ani přihlašovací údaje do
+            bankovnictví. Komunikace s webem je chráněna protokolem HTTPS.
+            Podrobnosti najdete na stránce{" "}
+            <Link to="/platba" className={link}>
+              Platba a doručení vstupenek
+            </Link>
+            .
           </p>
           <p className="mt-2">
             Každá objednávka má své číslo, které slouží jako reference platby
@@ -161,8 +172,9 @@ export function TermsPage() {
           <p className="mt-2">
             Pokud se akce nekoná, vrátí prodávající kupujícím plnou cenu
             vstupenek bez zbytečného odkladu, nejpozději do 14 dnů od oznámení
-            zrušení, a to stejným způsobem, jakým bylo placeno (platba kartou
-            se vrací na kartu). Při přesunu termínu nebo změně místa
+            zrušení, a to stejným způsobem, jakým bylo placeno (tedy na účet,
+            ze kterého platba přišla, resp. na kartu, bude-li platba kartou
+            spuštěna). Při přesunu termínu nebo změně místa
             konání bude kupující informován e-mailem; vstupenky zůstávají
             v platnosti pro nový termín a kupující má právo na vrácení
             vstupného, pokud mu změna nevyhovuje.

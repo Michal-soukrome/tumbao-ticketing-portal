@@ -11,6 +11,9 @@ import {
   ArrowUp,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import comgateLogo from "../assets/payments/comgate-white.svg";
+import visaLogo from "../assets/payments/visa-white.svg";
+import mastercardLogo from "../assets/payments/mastercard-symbol.svg";
 import {
   ACTIVE_ORDER_CHANGED_EVENT,
   clearActiveOrder,
@@ -352,6 +355,12 @@ export function RootLayout() {
                   Obchodní podmínky
                 </Link>
                 <Link
+                  to="/platba"
+                  className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                >
+                  Platba a doručení
+                </Link>
+                <Link
                   to="/gdpr"
                   className="underline underline-offset-2 transition-opacity hover:opacity-70"
                 >
@@ -369,6 +378,20 @@ export function RootLayout() {
                 ) : null}
               </div>
             </div>
+          </div>
+
+          {/* Payment provider and card association logos (Comgate branding: white variants on dark background) */}
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-white/20 pt-6 md:col-span-2">
+            <a
+              href="https://www.comgate.eu"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Platební brána Comgate"
+            >
+              <img src={comgateLogo} alt="Comgate" className="h-7 w-auto" />
+            </a>
+            <img src={visaLogo} alt="Visa" className="h-10 w-auto" />
+            <img src={mastercardLogo} alt="Mastercard" className="h-8 w-auto" />
           </div>
         </div>
 
