@@ -128,13 +128,13 @@ it('a purchase seen before consent is not lost: it is still reported after conse
 })
 
 it('page views use route patterns and skip staff pages', () => {
-  expect(normalizePath('/admin')).toBeNull()
-  expect(normalizePath('/admin/scan')).toBeNull()
-  expect(normalizePath('/checkout/4ba1ae49-5558-4dc7-a4c6-769ba7a3bbe4')).toBe('/checkout/:orderId')
-  expect(normalizePath('/order/abc')).toBe('/order/:orderId')
+  expect(normalizePath('/sprava')).toBeNull()
+  expect(normalizePath('/sprava/overeni')).toBeNull()
+  expect(normalizePath('/pokladna/4ba1ae49-5558-4dc7-a4c6-769ba7a3bbe4')).toBe('/pokladna/:orderId')
+  expect(normalizePath('/objednavka/abc')).toBe('/objednavka/:orderId')
   enable()
-  trackPageView('/admin'); trackPageView('/order/abc'); trackPageView('/')
-  expect(events('page_view').map((entry) => entry.page_path)).toEqual(['/order/:orderId', '/'])
+  trackPageView('/sprava'); trackPageView('/objednavka/abc'); trackPageView('/')
+  expect(events('page_view').map((entry) => entry.page_path)).toEqual(['/objednavka/:orderId', '/'])
 })
 
 it('analytics failures never throw into the app', () => {
@@ -157,12 +157,12 @@ it('an id alone, or the gate being off, never switches analytics on: VITE_ANALYT
 })
 
 it('reports a sanitised page location and referrer: no order id, query, fragment or provider URL', () => {
-  window.history.pushState({}, '', '/checkout/4ba1ae49-5558-4dc7-a4c6-769ba7a3bbe4?payment=incomplete&token=secret#frag')
+  window.history.pushState({}, '', '/pokladna/4ba1ae49-5558-4dc7-a4c6-769ba7a3bbe4?payment=incomplete&token=secret#frag')
   Object.defineProperty(document, 'referrer', { configurable: true, value: 'https://checkout.stripe.com/c/pay/cs_test_a1B2c3#fidkdWxOYHwnPyd1blpxYHZxWjA0' })
   enable()
   trackSeatSelected('ev', seat, 1)
   const [event] = events('seat_selected')
-  expect(event!.page_location).toBe(`${window.location.origin}/checkout/:orderId`)
+  expect(event!.page_location).toBe(`${window.location.origin}/pokladna/:orderId`)
   expect(event!.page_referrer).toBe('https://checkout.stripe.com')
   expect(JSON.stringify(layer())).not.toMatch(/4ba1ae49|token=secret|frag|cs_test_/)
   window.history.pushState({}, '', '/')

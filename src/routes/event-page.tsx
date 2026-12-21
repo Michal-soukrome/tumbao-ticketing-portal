@@ -219,7 +219,7 @@ export function EventPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ["seat-availability"] });
       await navigate({
-        to: "/checkout/$orderId",
+        to: "/pokladna/$orderId",
         params: { orderId: reservation.orderId },
       });
     },
@@ -307,7 +307,7 @@ export function EventPage() {
   const continueCheckout = () => {
     if (heldOrder && activeCredentials) {
       void navigate({
-        to: "/checkout/$orderId",
+        to: "/pokladna/$orderId",
         params: { orderId: activeCredentials.orderId },
       });
     } else if (!availabilityUnavailable) {

@@ -488,7 +488,7 @@ describeDatabase('Stripe Hosted Checkout, end to end (fake Stripe, real Postgres
       const second = (await start(deps, order)) as { url: string }
       expect(second.url).toBe(first.url)
       expect(stripe.creates).toBe(1)
-      expect(stripe.lastParams.cancel_url).toBe(`https://tickets.example.test/checkout/${order.orderId}?payment=incomplete`)
+      expect(stripe.lastParams.cancel_url).toBe(`https://tickets.example.test/pokladna/${order.orderId}?payment=incomplete`)
     })
   })
 

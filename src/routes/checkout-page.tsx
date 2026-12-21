@@ -96,7 +96,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
         }
         window.location.assign(result.url);
       }
-      else await navigate({ to: "/order/$orderId", params: { orderId } });
+      else await navigate({ to: "/objednavka/$orderId", params: { orderId } });
     },
     onError: (error) => trackCheckoutError("payment", error instanceof AppError ? error.code : undefined),
   });
@@ -147,7 +147,7 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
             </p>
           ) : null}
           <Link
-            to={order.data.status === "EXPIRED" || order.data.status === "CANCELLED" ? "/" : "/order/$orderId"}
+            to={order.data.status === "EXPIRED" || order.data.status === "CANCELLED" ? "/" : "/objednavka/$orderId"}
             params={{ orderId }}
             className="mt-2 inline-block text-sm font-medium text-rose-600 hover:text-rose-700 hover:underline"
           >
@@ -245,8 +245,13 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
               </Notice>
             ) : null}
             <p className="text-sm text-slate-600">
-              Informace o zpracování vašich údajů najdete v{" "}
-              <Link to="/privacy" className="text-rose-700 underline">
+              Odesláním objednávky s povinností platby souhlasíte
+              s{" "}
+              <Link to="/podminky" className="text-rose-700 underline">
+                obchodními podmínkami
+              </Link>
+              . Informace o zpracování vašich údajů najdete v{" "}
+              <Link to="/gdpr" className="text-rose-700 underline">
                 ochraně osobních údajů
               </Link>
               .

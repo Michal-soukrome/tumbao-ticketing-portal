@@ -17,7 +17,7 @@ requests and the e-mail outbox are all in the database (`finalize_payment`).
    unexpired, has a customer e-mail and live holds), reads amounts and seats with
    `get_payment_checkout_context`, and creates a Checkout Session **on the server**. Nothing
    about price comes from the browser. Stripe `Idempotency-Key` = the attempt's key.
-3. The browser is redirected to Stripe. Returning to `/order/<id>` changes nothing: the
+3. The browser is redirected to Stripe. Returning to `/objednavka/<id>` changes nothing: the
    page polls the order until the webhook has finalized it.
 4. Stripe calls `stripe-webhook`. The signature is verified against the **raw body**. The
    event only names a session; the session is **re-fetched from Stripe** with our key and

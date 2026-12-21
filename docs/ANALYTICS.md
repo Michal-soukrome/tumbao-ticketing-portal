@@ -41,7 +41,7 @@ route pattern, `page_referrer` = origin only):
    "redact data" / unwanted query parameters list as a second line of defence.
 4. One GA4 Event tag per event below (event name `{{Event}}`), reading `ecommerce` from the data layer for the
    ecommerce events (the app clears it before each ecommerce push). The `page_view` custom event is the page view.
-5. Staff pages (`/admin`, `/admin/scan`) are never reported by the app; do not add a tag that fires on them either.
+5. Staff pages (`/sprava`, `/sprava/overeni`) are never reported by the app; do not add a tag that fires on them either.
 6. Use GTM Preview with a test order and confirm in the data layer / GA4 DebugView that no event contains an order id,
    query string or fragment before publishing the container.
 
@@ -51,7 +51,7 @@ Order access tokens are never in a URL (they live in `sessionStorage`); the orde
 
 | Event | When | Parameters |
 | --- | --- | --- |
-| `page_view` | route change | `page_path` (`/`, `/checkout/:orderId`, `/order/:orderId`, `/privacy`) |
+| `page_view` | route change | `page_path` (`/`, `/pokladna/:orderId`, `/objednavka/:orderId`, `/gdpr`) |
 
 Every event also carries `page_location` and `page_referrer` (sanitised as above).
 

@@ -141,8 +141,8 @@ export function buildCheckoutSessionParams(context: CheckoutContext, appBaseUrl:
         message: `Rezervace sedadel platí do ${formatPragueTime(context.order_expires_epoch)}. Platbu prosím dokončete před tímto časem.`,
       },
     },
-    success_url: `${appBaseUrl}/order/${context.order_id}`,
-    cancel_url: `${appBaseUrl}/checkout/${context.order_id}?payment=incomplete`,
+    success_url: `${appBaseUrl}/objednavka/${context.order_id}`,
+    cancel_url: `${appBaseUrl}/pokladna/${context.order_id}?payment=incomplete`,
     metadata,
     payment_intent_data: { metadata, description: `${context.event_name} – ${context.order_number}` },
   };
@@ -176,7 +176,7 @@ export async function startStripePayment(
     if (existing.status === "open" && existing.url) return { kind: "redirect", url: existing.url };
     if (existing.status === "complete") {
       await processStripeSession(deps, existing); // the webhook may be late; the outcome is idempotent
-      return { kind: "redirect", url: `${deps.appBaseUrl}/order/${context.order_id}` };
+      return { kind: "redirect", url: `${deps.appBaseUrl}/objednavka/${context.order_id}` };
     }
     // Expired at Stripe: retire this attempt and start a fresh one (once).
     await call(deps, "mark_payment_attempt_failed", {

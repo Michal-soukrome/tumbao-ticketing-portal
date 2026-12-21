@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Test mode makes no Supabase or external-service connection. It persists its JSON-seeded state in browser `localStorage`; use **Reset demo data** in the banner to restore seats, orders, tickets, and admin fixtures. The sample ticket `TUM-DEMO-001` can be validated in `/admin/scan` and demonstrates the already-used result on a second scan.
+Test mode makes no Supabase or external-service connection. It persists its JSON-seeded state in browser `localStorage`; use **Reset demo data** in the banner to restore seats, orders, tickets, and admin fixtures. The sample ticket `TUM-DEMO-001` can be validated in `/sprava/overeni` and demonstrates the already-used result on a second scan.
 
 The implemented demo flow is:
 
@@ -57,4 +57,4 @@ the HTTP test is skipped.
 
 ## Current implementation boundary
 
-Phase 0 and the core of Phase 1 are implemented: frontend/tooling/CI scaffold, schema, RLS-denied private tables, atomic reservation, expiry, sanitized seat-map API, and venue seed. The customer/admin/scanner vertical slice is complete in isolated test mode. The production payment provider, verified webhook finalization, email worker, staff endpoints/auth UI, refunds, and camera/device hardening remain later phases and are not represented as production-complete.
+Phase 0 and the core of Phase 1 are implemented: frontend/tooling/CI scaffold, schema, RLS-denied private tables, atomic reservation, expiry, sanitized seat-map API, and venue seed. The customer/sprava/overeniner vertical slice is complete in isolated test mode. The production payment provider, verified webhook finalization, email worker, staff endpoints/auth UI, refunds, and camera/device hardening remain later phases and are not represented as production-complete.

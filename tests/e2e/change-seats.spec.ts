@@ -104,7 +104,7 @@ test("returning from the payment page keeps the order and its original deadline"
   const expiry = await expiryOf(page, orderId);
 
   await page.waitForTimeout(1200);
-  await page.goto(`/checkout/${orderId}?payment=incomplete`); // what the provider's Back link opens
+  await page.goto(`/pokladna/${orderId}?payment=incomplete`); // what the provider's Back link opens
   await expect(page.getByText("Platba nebyla dokončena.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vaše údaje" })).toBeVisible();
   expect(new URL(page.url()).pathname.split("/").pop()).toBe(orderId);
@@ -136,7 +136,7 @@ test("a failed cancellation stays at checkout and reports the error", async ({ p
   await page.getByTestId("confirm-dialog-confirm").click();
 
   // The order turned out to be paid: it is not cancelled, and the page shows its real state instead of a stale form.
-  await expect(page).toHaveURL(/\/checkout\//);
+  await expect(page).toHaveURL(/\/pokladna\//);
   await expect(page.getByText("Zaplaceno")).toBeVisible();
   await expect(page.getByTestId("confirm-dialog")).not.toBeVisible();
 });
@@ -148,7 +148,7 @@ test("dismissing the warning at checkout keeps the reservation and entered detai
   await page.getByRole("button", { name: "Změnit nebo zrušit výběr sedadel" }).click();
   await page.getByTestId("confirm-dialog-cancel").click();
 
-  await expect(page).toHaveURL(/\/checkout\//);
+  await expect(page).toHaveURL(/\/pokladna\//);
   await expect(page.getByLabel("Celé jméno")).toHaveValue("Test Guest");
   expect(await page.evaluate(() => sessionStorage.getItem("tumbao:active-order"))).toBe(orderId);
   expect(await page.evaluate((id) => {
@@ -237,7 +237,7 @@ test("cancelling the order from checkout asks first, then clears the map and sho
   await reserveSeat(page);
   await page.getByTestId("cancel-order").click();
   await page.getByTestId("confirm-dialog-cancel").click();
-  await expect(page).toHaveURL(/\/checkout\//); // dismissing keeps everything
+  await expect(page).toHaveURL(/\/pokladna\//); // dismissing keeps everything
 
   await page.getByTestId("cancel-order").click();
   await page.getByTestId("confirm-dialog-confirm").click();
@@ -258,6 +258,6 @@ test("a notice about a cancelled order does not follow the customer into a later
   await page.getByLabel("Celé jméno").fill("Test Guest");
   await page.getByLabel("E-mail").fill("guest@example.test");
   await page.getByRole("button", { name: /Zaplatit/ }).click();
-  await expect(page).toHaveURL(/\/order\//);
+  await expect(page).toHaveURL(/\/objednavka\//);
   await expect(page.getByTestId("flash-notice")).toHaveCount(0);
 });

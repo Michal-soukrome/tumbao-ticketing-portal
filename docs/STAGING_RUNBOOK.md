@@ -719,7 +719,7 @@ select action, entity_id, created_at from public.admin_audit_log order by id des
 | # | Scenario | Steps | Expected | Notes |
 | --- | --- | --- | --- | --- |
 | T0 | Preconditions | Secrets listed, functions deployed, webhook created, `app_flags.demo_payments` false, cron jobs present | `create-payment` answers 503 `PAYMENT_NOT_CONFIGURED` only if Stripe is unset; otherwise redirect | |
-| T1 | Happy path | Reserve 2 test seats, enter test e-mail, pay with `4242 4242 4242 4242` | Redirect to Stripe; after paying, `/order/<id>` shows "Probíhá zpracování" then tickets; order `PAID`, 2 tickets, attempt `PAID`, outbox `PENDING` then `SENT`; Stripe endpoint log 200; e-mail arrives with QR codes; ticket codes in mail equal DB | The return from Stripe alone must not mark paid: check the order is still `PENDING` if the webhook is delayed |
+| T1 | Happy path | Reserve 2 test seats, enter test e-mail, pay with `4242 4242 4242 4242` | Redirect to Stripe; after paying, `/objednavka/<id>` shows "Probíhá zpracování" then tickets; order `PAID`, 2 tickets, attempt `PAID`, outbox `PENDING` then `SENT`; Stripe endpoint log 200; e-mail arrives with QR codes; ticket codes in mail equal DB | The return from Stripe alone must not mark paid: check the order is still `PENDING` if the webhook is delayed |
 | T2 | Redelivery | Dashboard -> webhook endpoint -> resend the `checkout.session.completed` event | 200; no second ticket set; no second e-mail; no refund row | |
 | T3 | Declined card | New order, `4000 0000 0000 0002` | Stripe shows decline; order stays `PENDING`; retry with `4242...` on the same session succeeds | |
 | T4 | 3-D Secure | `4000 0025 0000 3155`, authenticate | As T1 | |

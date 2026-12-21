@@ -34,8 +34,7 @@ import { HoldCountdown } from "../components/hold-countdown";
 import { TestModeBanner } from "../components/test-mode-banner";
 import { Notice } from "../components/ui";
 
-const navLinkClass =
-  "flex items-center gap-1.5 text-sm font-medium text-white";
+const navLinkClass = "flex items-center gap-1.5 text-sm font-medium text-white";
 
 const navLinkActiveClass = "underline decoration-2 underline-offset-4";
 
@@ -92,7 +91,10 @@ export function RootLayout() {
       // The hold ended without a purchase: tell the customer once, then forget the stale order.
       if (activeOrder.data?.status === "EXPIRED") {
         setFlashNotice("expired");
-        trackReservationExpired(activeOrder.data.id, activeOrder.data.seats.length);
+        trackReservationExpired(
+          activeOrder.data.id,
+          activeOrder.data.seats.length,
+        );
       }
       clearActiveOrder(activeCredentials.orderId);
       setActiveCredentials(null);
@@ -105,7 +107,9 @@ export function RootLayout() {
   ]);
   const heldOrder =
     activeOrder.data?.status === "PENDING" ? activeOrder.data : null;
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const [consentTick, setConsentTick] = useState(0);
   useEffect(() => {
     const onConsent = () => setConsentTick((tick) => tick + 1);
@@ -113,7 +117,9 @@ export function RootLayout() {
     return () => window.removeEventListener(CONSENT_EVENT, onConsent);
   }, []);
   // SPA page view; re-sent once when consent is granted so the first page is not lost. Staff pages are skipped.
-  useEffect(() => { trackPageView(pathname); }, [pathname, consentTick]);
+  useEffect(() => {
+    trackPageView(pathname);
+  }, [pathname, consentTick]);
   const [flash, setFlash] = useState(getFlashNotice);
   useEffect(() => {
     const refresh = () => setFlash(getFlashNotice());
@@ -125,8 +131,6 @@ export function RootLayout() {
     <div className="flex min-h-screen flex-col bg-white">
       <TestModeBanner />
 
-     
-
       {/* Main header */}
       <header
         className={`${heldOrder ? "sticky top-0" : "relative"} z-20 border-b border-slate-100 bg-gradient-to-r from-[#931343] to-[#D61A5E] text-white`}
@@ -134,7 +138,7 @@ export function RootLayout() {
         <div className="mx-auto flex flex-wrap items-center justify-between gap-3 px-6 py-5">
           <Link
             to="/"
-            className="text-lg font-bold tracking-tight  transition-colors hover:text-[#D61A5E]"
+            className="text-lg font-bold tracking-tight  transition-colors hover:underline"
           >
             Galavečer Tumbao 2027
           </Link>
@@ -169,7 +173,7 @@ export function RootLayout() {
             </Link>
 
             <Link
-              to="/admin"
+              to="/sprava"
               activeOptions={{ exact: true }}
               className={navLinkClass}
               activeProps={{
@@ -180,7 +184,7 @@ export function RootLayout() {
             </Link>
 
             <Link
-              to="/admin/scan"
+              to="/sprava/overeni"
               activeOptions={{ exact: true }}
               className={navLinkClass}
               activeProps={{
@@ -222,7 +226,7 @@ export function RootLayout() {
               </Link>
 
               <Link
-                to="/admin"
+                to="/sprava"
                 onClick={() => setMenuOpen(false)}
                 className={navLinkClass}
                 activeProps={{
@@ -233,7 +237,7 @@ export function RootLayout() {
               </Link>
 
               <Link
-                to="/admin/scan"
+                to="/sprava/overeni"
                 onClick={() => setMenuOpen(false)}
                 className={navLinkClass}
                 activeProps={{
@@ -249,13 +253,20 @@ export function RootLayout() {
 
       {/* Page content */}
       {flash && flash !== "incomplete" ? (
-        <div className="mx-auto w-full max-w-5xl px-4 pt-4" data-testid="flash-notice">
+        <div
+          className="mx-auto w-full max-w-5xl px-4 pt-4"
+          data-testid="flash-notice"
+        >
           <Notice
             tone={flash === "expired" ? "warning" : "info"}
             className="flex items-start justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
           >
             <span>{flashNoticeText[flash]}</span>
-            <button type="button" className="shrink-0 font-semibold underline" onClick={clearFlashNotice}>
+            <button
+              type="button"
+              className="shrink-0 font-semibold underline"
+              onClick={clearFlashNotice}
+            >
               Rozumím
             </button>
           </Notice>
@@ -302,9 +313,29 @@ export function RootLayout() {
               <p>
                 Župní 8
                 <br />
-                Tetín 266 01
+                266 01 Tetín
                 <br />
                 IČO: 06408079
+                <br />
+                Jedná: Petra Kellerová
+              </p>
+
+              <p>
+                Kontakt:
+                <br />
+                <a
+                  href="mailto:petra@tumbao.cz"
+                  className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                >
+                  petra@tumbao.cz
+                </a>
+                <br />
+                <a
+                  href="tel:+420603555461"
+                  className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                >
+                  +420 603 555 461
+                </a>
               </p>
 
               <p>
@@ -315,7 +346,13 @@ export function RootLayout() {
 
               <div className="flex flex-wrap gap-x-2 gap-y-1">
                 <Link
-                  to="/privacy"
+                  to="/podminky"
+                  className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                >
+                  Obchodní podmínky
+                </Link>
+                <Link
+                  to="/gdpr"
                   className="underline underline-offset-2 transition-opacity hover:opacity-70"
                 >
                   Zásady ochrany osobních údajů
@@ -342,26 +379,26 @@ export function RootLayout() {
 
             <div id="staff-logout-slot" />
 
-{/* Quick links */}
-          <div className="flex items-center gap-3 flex-wrap justify-center">
-            <a
-              href="https://tumbao.cz/e-shop/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
-            >
-              <ShoppingBasket size={14} />
-              Tumbao e-shop
-            </a>
+            {/* Quick links */}
+            <div className="flex items-center gap-3 flex-wrap justify-center">
+              <a
+                href="https://tumbao.cz/e-shop/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
+              >
+                <ShoppingBasket size={14} />
+                Tumbao e-shop
+              </a>
 
-            <a
-              href="tel:+420603555461"
-              className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
-            >
-              <Phone size={14} />
-              +420 603 555 461
-            </a>
-          </div>
+              <a
+                href="tel:+420603555461"
+                className="inline-flex h-[33px] items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium leading-[13px] text-white transition-all duration-300 hover:bg-white hover:text-black"
+              >
+                <Phone size={14} />
+                +420 603 555 461
+              </a>
+            </div>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -370,10 +407,8 @@ export function RootLayout() {
               <ArrowUp size={16} />
               Nahoru
             </button>
-            
           </div>
         </div>
-  
       </footer>
     </div>
   );

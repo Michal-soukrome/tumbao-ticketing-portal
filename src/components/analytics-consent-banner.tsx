@@ -38,7 +38,7 @@ export function AnalyticsConsentBanner() {
             Chceme měřit návštěvnost a průchod nákupem, abychom mohli web zlepšovat. Analytické cookies (Google Tag Manager,
             Google Analytics) se načtou jen s vaším souhlasem. Jména, e-maily, telefony ani přístupové odkazy
             k objednávkám neodesíláme. Na možnost koupit vstupenky volba nemá vliv. Podrobnosti najdete v{" "}
-            <a href="/privacy" className="text-rose-700 underline">zásadách ochrany osobních údajů</a>.
+            <a href="/gdpr" className="text-rose-700 underline">zásadách ochrany osobních údajů</a>.
           </p>
           {current ? (
             <p className="mt-1 text-slate-600">

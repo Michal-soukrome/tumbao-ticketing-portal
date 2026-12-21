@@ -88,7 +88,7 @@ export function AdminPage() {
           </h1>
         </div>
         <Link
-          to="/admin/scan"
+          to="/sprava/overeni"
           className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary"
         >
           <ScanLine size={18} /> Otevřít čtečku

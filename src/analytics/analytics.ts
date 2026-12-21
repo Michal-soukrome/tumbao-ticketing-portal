@@ -237,9 +237,9 @@ export function trackPurchase(order: { orderNumber: string; totalMinor: number; 
 // SPA page views. Order ids are access handles, so routes are reported as patterns; staff pages are never tracked.
 // ---------------------------------------------------------------------------------------------------------------
 export function normalizePath(pathname: string): string | null {
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
-  if (/^\/checkout\/[^/]+$/.test(pathname)) return "/checkout/:orderId";
-  if (/^\/order\/[^/]+$/.test(pathname)) return "/order/:orderId";
+  if (pathname === "/sprava" || pathname.startsWith("/sprava/")) return null;
+  if (/^\/pokladna\/[^/]+$/.test(pathname)) return "/pokladna/:orderId";
+  if (/^\/objednavka\/[^/]+$/.test(pathname)) return "/objednavka/:orderId";
   return pathname.length > 100 ? pathname.slice(0, 100) : pathname;
 }
 export function trackPageView(pathname: string) {

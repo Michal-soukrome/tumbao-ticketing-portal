@@ -38,7 +38,7 @@ exactly `true`; set it again and redeploy the function.
 
 ## Staff access (production-grade, keep)
 
-`/admin` and `/admin/scan` require Supabase Auth sign-in. The Edge Functions
+`/sprava` and `/sprava/overeni` require Supabase Auth sign-in. The Edge Functions
 `get-admin-stats` and `list-orders` (role `ADMIN`) and `checkin-ticket` (roles
 `ADMIN` or `SCANNER`) verify the JWT against an active `admin_users` row via
 `supabase/functions/_shared/staff.ts`; the browser is never trusted for roles.
