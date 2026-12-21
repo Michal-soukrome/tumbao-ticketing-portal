@@ -55,6 +55,9 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
     queryKey: ["order", orderId],
     queryFn: () => service.getOrder(credentials!),
     enabled: Boolean(credentials),
+    // A payment may be completed (or the hold may lapse) while this page is open, e.g. after the customer came
+    // back from the payment page: keep asking the backend, which alone decides.
+    refetchInterval: (query) => (query.state.data?.status === "PENDING" ? 5000 : false),
   });
   const form = useForm<CustomerForm>({
     resolver: zodResolver(customerSchema),
@@ -100,6 +103,10 @@ export function CheckoutPage({ orderId }: { orderId: string }) {
     },
     onError: (error) => trackCheckoutError("payment", error instanceof AppError ? error.code : undefined),
   });
+  const orderStatus = order.data?.status;
+  useEffect(() => {
+    if (orderStatus === "PAID") void navigate({ to: "/objednavka/$orderId", params: { orderId }, replace: true });
+  }, [orderStatus, orderId, navigate]);
   useEffect(() => {
     if (returnedUnpaid && order.data?.status === "PENDING") trackPaymentIncomplete(orderId);
   }, [returnedUnpaid, order.data?.status, orderId]);

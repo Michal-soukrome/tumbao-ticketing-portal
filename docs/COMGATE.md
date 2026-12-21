@@ -192,6 +192,24 @@ Use a test e-mail address that matches the cleanup pattern. Your portal user nee
 - [ ] Callback reachable without the prelaunch password (the checks above prove it).
 - [ ] Confirm the *Allowed IP addresses* behaviour (blocker 1) and that no secret appears in function logs.
 
+## 8a. First hosted test-mode purchase (21 Dec 2026): PASSED
+
+Reported by the owner; DB evidence is read with `supabase/ops/comgate-evidence.sql` (read-only, no personal data).
+
+| Check | Result |
+| --- | --- |
+| Payment creation and hosted redirect | Worked after **Allowed IP addresses** was opened to all addresses in the Comgate administration (blocker 1: with no allow-list configured the first attempt was refused; Supabase Edge Functions have no fixed egress IP, so the secret is now the only API protection) |
+| Test mode | Confirmed (test payment, no money moved) |
+| Callback | `comgate-callback` answered HTTP 200 at 2026-12-21 18:10:34 UTC, 692 ms |
+| Ticket e-mail | Received |
+
+**Payment-method selection is required.** On the Comgate test payment page the simulated outcome buttons
+(*Zmìnit stav na Zaplacená / Zrušena*) only produce a successful payment after a payment method has been chosen on
+the hosted page first. Pressing the status change without selecting a method does not give a paid result. Include
+"select a method (e.g. a bank button) first" in every hosted test run.
+
+Still to run: cancellation, expiration and duplicate-notification checks (section 8).
+
 ## 9. Concrete launch blockers and open questions
 
 1. **IP allow-list.** Comgate protects the REST API with an IPv4 allow-list ("Allowed IP addresses: none configured"

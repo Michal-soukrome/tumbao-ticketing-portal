@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, Clock3, Download, Printer } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { currentEvent, trackPurchase } from "../analytics/analytics";
 import { clearActiveOrder, getOrderCredentials } from "../app/order-session";
 import { useRuntime } from "../app/runtime-context";
+import { cancelErrorMessage, useChangeSeats } from "../app/use-change-seats";
+import { PendingPaymentPanel } from "../components/pending-payment-panel";
 import { Badge, Button, Card, EmptyState, Notice } from "../components/ui";
 import {
   formatMoney,
@@ -29,6 +31,8 @@ export function OrderPage({ orderId }: { orderId: string }) {
     refetchInterval: (query) =>
       query.state.data?.status === "PENDING" ? 2500 : false,
   });
+  const navigate = useNavigate();
+  const changeSeats = useChangeSeats();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
   const isPaid = order.data?.status === "PAID";
@@ -73,14 +77,33 @@ export function OrderPage({ orderId }: { orderId: string }) {
       </div>
     );
 
+  if (order.data.status === "PENDING")
+    return (
+      <PendingPaymentPanel
+        orderNumber={order.data.orderNumber}
+        expiresAt={order.data.expiresAt}
+        statusLabel={orderStatusLabel(order.data.status)}
+        busy={changeSeats.isPending}
+        error={changeSeats.error ? cancelErrorMessage(changeSeats.error) : null}
+        dialog={changeSeats.dialog}
+        onExpired={() => void order.refetch()}
+        onResume={() => void navigate({ to: "/pokladna/$orderId", params: { orderId } })}
+        onCancel={() =>
+          changeSeats.confirmChange(
+            credentials,
+            { onSuccess: () => navigate({ to: "/" }) },
+            "cancel",
+          )
+        }
+      />
+    );
+
   if (order.data.status !== "PAID")
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
         <Clock3 size={48} className="text-slate-400" />
         <h1 className="text-2xl font-bold text-slate-900">
-          {order.data.status === "PENDING"
-            ? "Probíhá zpracování platby…"
-            : order.data.status === "EXPIRED"
+          {order.data.status === "EXPIRED"
               ? "Rezervace vypršela"
               : order.data.status === "CANCELLED"
                 ? "Objednávka byla zrušena"
