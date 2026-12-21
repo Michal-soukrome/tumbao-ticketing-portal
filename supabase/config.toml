@@ -54,11 +54,17 @@ verify_jwt = false
 [functions.process-email-outbox]
 verify_jwt = false
 
+# Also settles Comgate payments (name kept so the existing schedule keeps working).
 [functions.reap-stripe-sessions]
 verify_jwt = false
 
 # Authenticated by the Stripe-Signature header (HMAC over the raw body), not a Supabase JWT.
 [functions.stripe-webhook]
+verify_jwt = false
+
+# Authenticated by the merchant id and secret in the body (Comgate protocol), then by re-reading the
+# transaction from Comgate. Deliberately not behind the prelaunch password.
+[functions.comgate-callback]
 verify_jwt = false
 
 [functions.prelaunch-access]

@@ -1,8 +1,14 @@
-# Comgate: what we need before writing the adapter
+# Comgate: inputs and open questions
 
-Comgate is the selected production provider. The adapter is **not written** and its API contract is
-**not assumed**: everything below is a question to be answered from Comgate's own technical
-documentation and from the merchant account, in writing. Where a public page was consulted earlier
+> **Update:** the adapter is now implemented (see [COMGATE.md](./COMGATE.md)) from Comgate's published API
+> documentation: authentication, creation, status, push notification and its acknowledgment, cancel, expiration
+> (30 min minimum), test mode (per payment `test` flag on the same connection) and refund are answered there with
+> links. The list below is kept as the record of what must still be **confirmed in writing or in the hosted test**:
+> in particular source-IP allow-list behaviour, bank payments in flight when a payment is cancelled, settlement
+> and refund funding, rate limits and incident handling. Nothing in COMGATE.md is a substitute for those answers.
+
+Comgate is the selected production provider. Everything below was originally a question to be answered from Comgate's
+own technical documentation and from the merchant account, in writing. Where a public page was consulted earlier
 (see [SALES_REQUIREMENTS.md](./SALES_REQUIREMENTS.md)), that is a lead to confirm, not a contract.
 
 Each answer feeds a specific rule of the provider-independent contract

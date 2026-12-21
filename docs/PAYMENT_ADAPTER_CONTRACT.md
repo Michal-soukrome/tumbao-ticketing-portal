@@ -11,7 +11,7 @@ Status of each piece is tracked in [PRODUCTION_CHECKLIST.md](./PRODUCTION_CHECKL
 
 | Provider | Role | State |
 | --- | --- | --- |
-| **Comgate** | **Production provider** (agreement reached) | Adapter **not implemented**: waiting for the technical documentation and credentials. Nothing about its API is assumed anywhere in the code or in these documents. See [COMGATE_INTEGRATION_INPUTS.md](./COMGATE_INTEGRATION_INPUTS.md). |
+| **Comgate** | **Production provider** (agreement reached) | Adapter **implemented and tested locally** against a fake Comgate and real PostgreSQL; not yet deployed or exercised against the real API. Test and live attempts use the slugs `comgate_test` / `comgate`. See [COMGATE.md](./COMGATE.md) for the verified API contract, secrets, URLs and the acceptance checklist; open questions remain in [COMGATE_INTEGRATION_INPUTS.md](./COMGATE_INTEGRATION_INPUTS.md). |
 | Stripe Hosted Checkout | Fallback and test provider | Implemented and verified as described in [STRIPE.md](./STRIPE.md). Kept unchanged. |
 | GoPay, bank transfer | Not planned | No code. `payment_attempts.provider` accepts any lowercase slug, so adding Comgate needs **no** migration. |
 

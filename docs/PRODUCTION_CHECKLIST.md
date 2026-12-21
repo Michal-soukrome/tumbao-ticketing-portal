@@ -99,12 +99,11 @@ production-critical: never reset, reseed or truncate it.
       webhook endpoint, pay with test card 4242 4242 4242 4242, then the failure
       (4000 0000 0000 0002), redelivery (`stripe events resend`) and 3-D Secure
       (4000 0025 0000 3155) cases, and confirm the reaper expires an abandoned session.
-- [ ] **Comgate adapter** (blocked on documentation and credentials). The
-      finalization contract, the e-mail outbox and the database stay as they are; the
-      adapter must answer the points listed in COMGATE_INTEGRATION_INPUTS.md (callback
-      authentication, server-side status verification, amount/currency units, session
-      lifetime versus our 10-minute hold, delayed payments, refunds). Then repeat the
-      Stripe verification set for it: database tests with a fake provider, then the provider's test mode.
+- [ ] **Comgate adapter**: implemented and passing the local suites (fake Comgate, real PostgreSQL), see
+      [COMGATE.md](./COMGATE.md). Still open: deployment, the hosted test-mode acceptance checklist in that
+      document, the IP allow-list decision, the written answers still listed in
+      COMGATE_INTEGRATION_INPUTS.md (bank payments in flight when cancelled, settlement, refund funding), and the
+      owner's explicit approval before `COMGATE_ALLOW_LIVE`/live mode.
 - [ ] Before the real launch the production configuration must use Comgate only:
       Stripe secrets unset (or the Stripe functions undeployed), and a written
       decision on whether Stripe remains reachable as a fallback.

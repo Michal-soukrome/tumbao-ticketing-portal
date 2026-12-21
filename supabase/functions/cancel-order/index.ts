@@ -1,6 +1,7 @@
 import { z } from "npm:zod@4";
 import { preflight } from "../_shared/cors.ts";
 import { apiError, json, methodNotAllowed } from "../_shared/http.ts";
+import { comgateCancellationAdapters } from "../_shared/comgate-runtime.ts";
 import { requirePrelaunchAccess } from "../_shared/prelaunch.ts";
 import { cancelOrderWithProviders } from "../_shared/order-cancellation.ts";
 import { stripeCancellationAdapter } from "../_shared/stripe-payments.ts";
@@ -30,13 +31,19 @@ Deno.serve(async (request) => {
         422,
       );
 
-    // Provider adapters by payment_attempts.provider. A future Comgate adapter is registered here.
-    const adapters = stripeConfigured() ? { stripe: stripeCancellationAdapter(stripeDeps()) } : {};
+    // Provider adapters by payment_attempts.provider ("comgate" and "comgate_test" are the two Comgate
+    // modes). Each is registered whenever its own credentials exist, whichever provider is active now, so
+    // historical attempts of an inactive provider can still be settled.
+    const log = (entry: Record<string, unknown>) => console.log(JSON.stringify(entry));
+    const adapters = {
+      ...(stripeConfigured() ? { stripe: stripeCancellationAdapter(stripeDeps()) } : {}),
+      ...comgateCancellationAdapters(log),
+    };
     const outcome = await cancelOrderWithProviders(
       serviceClient(),
       adapters,
       { orderId: parsed.data.order_id, accessTokenHash: await sha256(parsed.data.access_token) },
-      (entry) => console.log(JSON.stringify(entry)),
+      log,
     );
     if (outcome.kind === "error") return apiError(outcome.code, outcome.message, outcome.status);
 
