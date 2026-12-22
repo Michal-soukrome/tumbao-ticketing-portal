@@ -523,6 +523,12 @@ export function EventPage() {
             <ShieldCheck size={17} className="shrink-0 text-slate-400" />
             Místa Vám jsou držena po dobu 10 minut.
           </p>
+          <img
+            src="/galavecer.webp"
+            alt="Plakát galavečera"
+            className="mt-4 w-full rounded-xl"
+            loading="lazy"
+          />
         </Card>
       </div>
 
