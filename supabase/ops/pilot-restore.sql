@@ -44,4 +44,4 @@ select jsonb_pretty(jsonb_build_object(
   'pilot_category_price_minor', (select price_minor from public.price_categories pc, p where pc.name = p.pilot_category),
   'orders_untouched', (select count(*) from public.orders)));
 
-rollback;  -- DRY RUN. To execute change this line to COMMIT.
+commit;  -- DRY RUN. To execute change this line to COMMIT.
